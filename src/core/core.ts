@@ -497,6 +497,7 @@ export class ReactiveEngineCore {
     node.engine = this
     node.state = 2
     node.depth = this.currentOwner ? this.currentOwner.depth + 1 : 0
+    this.ownedNodes.add(node)
 
     const publicEffect: IEffect = {
       id: ++this.effectIdCounter,
@@ -553,7 +554,11 @@ export class ReactiveEngineCore {
     source?: { value: S },
     optionsOrName?: string | ResourceOptions<T, S>
   ): Resource<T> {
-    return createResource<T, S>(this, fetcher, source, optionsOrName)
+    const res = createResource<T, S>(this, fetcher, source, optionsOrName)
+    if ((res as unknown as { _node?: ReactiveNode })._node) {
+      this.ownedNodes.add((res as unknown as { _node: ReactiveNode })._node)
+    }
+    return res
   }
   public batch<T>(fn: () => T): T {
     this.batchDepth++
@@ -889,6 +894,7 @@ export class ReactiveEngineCore {
   public disposeNode(node: ReactiveNode): void {
     if (node.isDisposed) return
     node.isDisposed = true
+    this.ownedNodes.delete(node)
     node.state = 0
     node.depsCursor = null
 
@@ -952,11 +958,11 @@ export class ReactiveEngineCore {
       signal.addEventListener('abort', onAbort, { once: true })
     })
   }
-  public provide<T>(token: Token<T>, valueOrFactory: T | Factory<T>): void {
+  public provide<T>(token: Token<T, this>, valueOrFactory: T | Factory<T>): void {
     this.diRegistry.set(token, valueOrFactory)
     this.diCache.delete(token)
   }
-  public inject<T>(token: Token<T>): T {
+  public inject<T>(token: Token<T, this>): T {
     if (token === undefined || token === null) {
       throw new Error('[DI Error] Token is empty')
     }
@@ -1092,7 +1098,43 @@ str.startsWith('class{') ||
       options
     )
   }
+
+  private ownedNodes = new Set<ReactiveNode>()
+
+  public destroy(): void {
+    this.scheduler.clearAll()
+    this.batchedSignals.length = 0
+
+    if (this.ownedNodes.size > 0) {
+      const nodes = Array.from(this.ownedNodes)
+      this.ownedNodes.clear()
+      for (const node of nodes) {
+        this.disposeNode(node)
+      }
+    }
+
+    if (this.diCache.size > 0) {
+      for (const instance of this.diCache.values()) {
+        if (instance && typeof instance === 'object') {
+          if (typeof (instance as { destroy?: () => void }).destroy === 'function') {
+            ;(instance as { destroy: () => void }).destroy()
+          } else if (typeof (instance as { dispose?: () => void }).dispose === 'function') {
+            ;(instance as { dispose: () => void }).dispose()
+          }
+        }
+      }
+      this.diCache.clear()
+    }
+
+    this.diRegistry.clear()
+    this.cycleDetectionStack.clear()
+  }
+
+  public dispose(): void {
+    this.destroy()
+  }
 }
+
 export let currentEngineInstance = new ReactiveEngineCore()
 export function resetGlobalReactiveEngine(): void {
   currentEngineInstance = new ReactiveEngineCore()

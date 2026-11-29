@@ -20,7 +20,14 @@ export interface TransactionContext {
 
 export type CleanupFn = () => void;
 export type EffectFn = () => CleanupFn | void;
-export type Token<T> = string | symbol | { new(engine: ReactiveEngineCore, ...args: any[]): T };
+export type ServiceConstructor<T, E extends ReactiveEngineCore = ReactiveEngineCore> =
+  new (engine: E, ...args: never[]) => T;
+
+export type Token<T, E extends ReactiveEngineCore = ReactiveEngineCore> =
+  | string
+  | symbol
+  | ServiceConstructor<T, E>;
+
 export type Factory<T> = (engine: ReactiveEngineCore) => T;
 
 /**

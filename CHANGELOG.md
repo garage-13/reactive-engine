@@ -14,6 +14,14 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 
 ---
 
+## [3.0.6] — 2026-11-29
+
+### Added
+- **`ReactiveEngineCore.destroy()` и алиас `.dispose()`**: централизованная очистка жизненного цикла контейнера. Останавливает планировщик эффектов, отписывает все созданные в контейнере эффекты и ресурсы (с отменой активных `AbortController`), вызывает `destroy()` / `dispose()` у инстансов DI-сервисов и очищает внутренние кэши (`diCache`, `diRegistry`).
+
+### Fixed
+- **Строгая типизация DI-токенов (`strict: true`)**: контракты `Token<T, E>`, `ServiceConstructor<T, E>` и `Factory<T, E>` обновлены с использованием полиморфного `this` без `any`, что устраняет ошибки контравариантности параметров конструктора при передаче наследников `AbstractService` в `engine.inject(MyService)`.
+
 ## [3.0.5] — 2026-11-26
 
 ### Added
