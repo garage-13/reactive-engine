@@ -51,7 +51,8 @@
   "exclude": [
     "node_modules",
     "tmp",
-    "examples"
+    "examples",
+    "probe.mjs"
   ],
   "references": [
     {

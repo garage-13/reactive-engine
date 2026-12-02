@@ -96,6 +96,7 @@ export class ReactiveNode {
   public version: number = 0
   public state: NodeState = 0
   public depth: number = 0
+  public isQueued: boolean = false
   public subscribersHead: NodeLink | null = null
   public subscribersTail: NodeLink | null = null
   public dependenciesHead: NodeLink | null = null
@@ -105,19 +106,21 @@ export class ReactiveNode {
   public _prevValue: any
   public fn: (() => any) | null = null
   public isDisposed: boolean = false
-  public ownedEffects: Set<ReactiveNode> | null = null
+
+  // Интрузивный односвязный список дочерних эффектов (0 аллокаций при перезапуске)
+  public firstOwned: ReactiveNode | null = null
+  public nextOwned: ReactiveNode | null = null
+
   public wrapper: any = null
   public engine: ReactiveEngineCore | null = null
+
+  // Single-slot для одиночного cleanup + fallback-массив/Set для нескольких (0 аллокаций в 99% случаев)
+  public _cleanupSingle: CleanupFn | null = null
+  public _cleanupsList: CleanupFn[] | null = null
   public _cleanups: Set<CleanupFn> | null = null
+
   public _batchValue: any = undefined
   public _batchVersion: number = -1
-
-  public get cleanups(): Set<CleanupFn> {
-    if (this._cleanups === null) {
-      this._cleanups = new Set<CleanupFn>()
-    }
-    return this._cleanups
-  }
 
   constructor(type: 'signal' | 'computed' | 'effect', id: string, initialValue?: any) {
     this.type = type
@@ -155,8 +158,42 @@ export class ReactiveNode {
     }
     return set
   }
-}
 
+  public addCleanup(fn: CleanupFn): void {
+    if (this._cleanups != null) {
+      this._cleanups.add(fn)
+      return
+    }
+    if (this._cleanupSingle == null && this._cleanupsList == null) {
+      this._cleanupSingle = fn
+      return
+    }
+    if (this._cleanupsList == null) {
+      this._cleanupsList = [this._cleanupSingle!, fn]
+      this._cleanupSingle = null
+    } else {
+      this._cleanupsList.push(fn)
+    }
+  }
+
+  public get cleanups(): Set<CleanupFn> {
+    if (this._cleanups == null) {
+      this._cleanups = new Set<CleanupFn>()
+      if (this._cleanupSingle != null) {
+        this._cleanups.add(this._cleanupSingle)
+        this._cleanupSingle = null
+      }
+      if (this._cleanupsList != null) {
+        for (let i = 0; i < this._cleanupsList.length; i++) {
+          this._cleanups.add(this._cleanupsList[i])
+        }
+        this._cleanupsList.length = 0
+        this._cleanupsList = null
+      }
+    }
+    return this._cleanups
+  }
+}
 export class SignalNode<T> extends ReactiveNode implements Signal<T> {
   private validate?: (value: T) => boolean | string
   private isInternal: boolean
@@ -211,7 +248,7 @@ export class SignalNode<T> extends ReactiveNode implements Signal<T> {
     if (engine.batchDepth > 0 && this._batchVersion === -1) {
       this._batchValue = oldVal
       this._batchVersion = this.version
-      engine.batchedSignals.push(this)
+      engine.batchedSignals[engine.batchedCount++] = this
     }
 
     this._value = newValue
@@ -314,28 +351,40 @@ export class ComputedNode<T> extends ReactiveNode implements Computed<T> {
 
 export class EffectScheduler {
   private buckets: ReactiveNode[][] = []
+  private bucketLengths: number[] = []
+  private workBuffer: ReactiveNode[] = []
   private maxDepth = -1
   private isFlushing = false
 
   public schedule(node: ReactiveNode): void {
+    if (node.isQueued || node.isDisposed) return
+    node.isQueued = true
+
     const d = node.depth
-    if (!this.buckets[d]) {
-      this.buckets[d] = []
+    let bucket = this.buckets[d]
+    if (!bucket) {
+      bucket = []
+      this.buckets[d] = bucket
+      this.bucketLengths[d] = 0
     }
-    if (!this.buckets[d].includes(node)) {
-      this.buckets[d].push(node)
-      if (d > this.maxDepth) this.maxDepth = d
-    }
+    const len = this.bucketLengths[d]
+    bucket[len] = node
+    this.bucketLengths[d] = len + 1
+    if (d > this.maxDepth) this.maxDepth = d
   }
 
   public clearAll(): void {
     for (let d = 0; d <= this.maxDepth; d++) {
-      const bucket = this.buckets[d]
-      if (bucket) {
-        for (const node of bucket) {
+      const len = this.bucketLengths[d] || 0
+      if (len > 0) {
+        const bucket = this.buckets[d]
+        for (let i = 0; i < len; i++) {
+          const node = bucket[i]
+          node.isQueued = false
           node.state = 0
+          bucket[i] = null as unknown as ReactiveNode // Не удерживаем ссылку для GC
         }
-        this.buckets[d] = []
+        this.bucketLengths[d] = 0
       }
     }
     this.maxDepth = -1
@@ -356,16 +405,39 @@ export class EffectScheduler {
           throw new Error('[Graph Error] Infinite reactive loop detected')
         }
 
-        const bucket = this.buckets[d]
-        if (!bucket || bucket.length === 0) {
+        const len = this.bucketLengths[d] || 0
+        if (len === 0) {
           d++
           continue
         }
 
-        this.buckets[d] = []
-        bucket.sort((a, b) => b.depth - a.depth)
+        // Перекладываем текущий бакет в переиспользуемый workBuffer без аллокации нового массива
+        const bucket = this.buckets[d]
+        const work = this.workBuffer
+        for (let i = 0; i < len; i++) {
+          const n = bucket[i]
+          n.isQueued = false
+          work[i] = n
+          bucket[i] = null as unknown as ReactiveNode
+        }
+        this.bucketLengths[d] = 0
 
-        for (const node of bucket) {
+        // Сортировка вставками по убыванию depth (на случай, если глубина узла выросла динамически)
+        // — 0 замыканий, 0 аллокаций и O(N) на уже отсортированном бакете
+        for (let i = 1; i < len; i++) {
+          const current = work[i]
+          const currentDepth = current.depth
+          let j = i - 1
+          while (j >= 0 && work[j].depth < currentDepth) {
+            work[j + 1] = work[j]
+            j--
+          }
+          work[j + 1] = current
+        }
+
+        for (let i = 0; i < len; i++) {
+          const node = work[i]
+          work[i] = null as unknown as ReactiveNode
           if (node.isDisposed || node.state === 0) continue
 
           if (node.state === 1) {
@@ -388,7 +460,7 @@ export class EffectScheduler {
 
         let hasTasks = false
         for (let i = 0; i <= this.maxDepth; i++) {
-          if (this.buckets[i] && this.buckets[i].length > 0) {
+          if ((this.bucketLengths[i] || 0) > 0) {
             d = i
             hasTasks = true
             break
@@ -408,6 +480,7 @@ export class ReactiveEngineCore {
   public activeConsumer: ReactiveNode | null = null
   public batchDepth = 0
   public batchedSignals: ReactiveNode[] = []
+  public batchedCount = 0
   // public batchInitialValues = new Map<ReactiveNode, { value: any; version: number }>()
   public computedCache = new WeakMap<Function, any>()
   public logger: EngineLoggerOptions
@@ -428,6 +501,17 @@ export class ReactiveEngineCore {
 
   constructor(options?: { logger?: EngineLoggerOptions }) {
     this.logger = options?.logger || { isEnabled: false }
+  }
+
+  private disposeOwnedEffects(node: ReactiveNode): void {
+    let child = node.firstOwned
+    node.firstOwned = null
+    while (child != null) {
+      const next = child.nextOwned
+      child.nextOwned = null
+      this.disposeNode(child)
+      child = next
+    }
   }
 
   public log(params: { type: LogEventType; label: string; details?: { from?: unknown; to?: unknown; payload?: unknown }; isInternalCoreSignal?: boolean }): void {
@@ -532,21 +616,18 @@ export class ReactiveEngineCore {
       }
       const res = fn()
       if (typeof res === 'function') {
-        if (node._cleanups === null) node._cleanups = new Set<CleanupFn>()
-        node._cleanups.add(res)
+        node.addCleanup(res)
       }
     }
 
     if (this.currentOwner) {
-      if (!this.currentOwner.ownedEffects) {
-        this.currentOwner.ownedEffects = new Set<ReactiveNode>()
-      }
-      this.currentOwner.ownedEffects.add(node)
+      node.nextOwned = this.currentOwner.firstOwned
+      this.currentOwner.firstOwned = node
     }
 
     this.runEffectNode(node)
 
-    if (this.activeConsumer === null && this.batchDepth === 0) {
+    if (this.activeConsumer == null && this.batchDepth === 0) {
       this.flushEffects()
     }
 
@@ -575,10 +656,12 @@ export class ReactiveEngineCore {
     } finally {
       this.batchDepth--
       if (this.batchDepth === 0) {
-        // Проверка Net-Zero откатов (#147)
+        // Проверка Net-Zero откатов (#147) без сброса capacity массива (Issue #2)
         const batched = this.batchedSignals
-        for (let i = 0; i < batched.length; i++) {
+        const count = this.batchedCount
+        for (let i = 0; i < count; i++) {
           const sig = batched[i]
+          batched[i] = null as unknown as ReactiveNode
           const initVer = sig._batchVersion
           sig._batchVersion = -1
           const isObj = sig._value != null && typeof sig._value === 'object'
@@ -588,7 +671,7 @@ export class ReactiveEngineCore {
           }
           sig._batchValue = undefined
         }
-        batched.length = 0
+        this.batchedCount = 0
         this.flushEffects()
       }
     }
@@ -815,13 +898,10 @@ export class ReactiveEngineCore {
   }
 
   public evaluateComputed(node: ReactiveNode): void {
-    if (node.ownedEffects != null && node.ownedEffects.size > 0) {
-      const children = Array.from(node.ownedEffects)
-      node.ownedEffects.clear()
-      for (const eff of children) {
-        this.disposeNode(eff)
-      }
+    if (node.firstOwned != null) {
+      this.disposeOwnedEffects(node)
     }
+
 
     node.depsCursor = node.dependenciesHead ?? null
     ;(node as ComputedNode<unknown>).isEvaluating = true
@@ -864,36 +944,54 @@ export class ReactiveEngineCore {
   }
 
   private executeCleanups(node: ReactiveNode): void {
-    if (node._cleanups == null || node._cleanups.size === 0) return
-
-    const cleanupsList = Array.from(node._cleanups)
-    node.cleanups.clear()
-    let firstError: unknown = null
-
-    for (const cleanup of cleanupsList) {
-      try {
-        this.untrack(() => cleanup())
-      } catch (err) {
-        if (firstError === null) {
-          firstError = err
-        }
-      }
+    // 1. Fast path (0 аллокаций, 0 замыканий): одиночный cleanup-слот
+    const single = node._cleanupSingle
+    if (single != null) {
+      node._cleanupSingle = null
+      this.untrack(single)
+      return
     }
 
-    if (firstError !== null) {
-      throw firstError
+    // 2. Fallback массив нескольких cleanup-функций (сохраняем capacity массива)
+    const list = node._cleanupsList
+    if (list !== null && list.length > 0) {
+      const len = list.length
+      let firstError: unknown = null
+      for (let i = 0; i < len; i++) {
+        const cleanup = list[i]
+        list[i] = null as unknown as CleanupFn
+        try {
+          this.untrack(cleanup)
+        } catch (err) {
+          if (firstError == null) firstError = err
+        }
+      }
+      list.length = 0
+      if (firstError != null) throw firstError
+      return
+    }
+
+    // 3. Совместимость с публичным геттером IEffect.cleanups (Set)
+    if (node._cleanups != null && node._cleanups.size > 0) {
+      const cleanupsList = Array.from(node._cleanups)
+      node._cleanups.clear()
+      let firstError: unknown = null
+      for (let i = 0; i < cleanupsList.length; i++) {
+        try {
+          this.untrack(cleanupsList[i])
+        } catch (err) {
+          if (firstError == null) firstError = err
+        }
+      }
+      if (firstError != null) throw firstError
     }
   }
 
   public runEffectNode(node: ReactiveNode): void {
     if (node.isDisposed) return
 
-    if (node.ownedEffects != null && node.ownedEffects.size > 0) {
-      const children = Array.from(node.ownedEffects)
-      node.ownedEffects.clear()
-      for (const eff of children) {
-        this.disposeNode(eff)
-      }
+    if (node.firstOwned != null) {
+      this.disposeOwnedEffects(node)
     }
 
     const fn = node.fn
@@ -930,12 +1028,8 @@ export class ReactiveEngineCore {
     node.state = 0
     node.depsCursor = null
 
-    if (node.ownedEffects != null && node.ownedEffects.size > 0) {
-      const children = Array.from(node.ownedEffects)
-      node.ownedEffects.clear()
-      for (const eff of children) {
-        this.disposeNode(eff)
-      }
+    if (node.firstOwned != null) {
+      this.disposeOwnedEffects(node)
     }
 
     try {

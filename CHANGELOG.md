@@ -14,6 +14,24 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 
 ---
 
+## [3.1.0] — 2026-12-02
+
+### 🚀 Performance & Zero-Allocation Hot Paths (Issue #2)
+- **Zero-Allocation `EffectScheduler`**: Replaced per-flush bucket array allocations (`this.buckets[d] = []`) and comparator closure sorting (`bucket.sort(...)`) with reusable bucket arrays, length counters (`bucketLengths`), a double-buffered `workBuffer`, and allocation-free insertion sort.
+- **`O(1)` Effect Scheduling**: Added an intrusive `isQueued` flag on `ReactiveNode` to replace linear `Array.prototype.includes()` scans during `schedule()`.
+- **Single-Slot Cleanup Optimization**: Added a dedicated `_cleanupSingle` fast path on `ReactiveNode` alongside a reusable fallback array (`_cleanupsList`), eliminating `Set` allocations, `Array.from()`, `Set.clear()`, and `() => cleanup()` wrapper closures in `executeCleanups()` for single-cleanup effects (`~0.010 B / op`).
+- **Intrusive `ownedEffects` Linked List**: Replaced per-node `Set<ReactiveNode>` and `Array.from()` allocations for nested child effects/computeds with an intrusive singly-linked list (`firstOwned` / `nextOwned`).
+- **Batch Buffer Capacity Retention**: Added `batchedCount` tracking in `ReactiveEngineCore.batch()` to clear references without truncating `batchedSignals.length = 0`, preserving V8 array backing-store capacity across batches.
+
+### Bug Fixes & Stability
+- **Null/Undefined Safety in Graph Traversal**: Hardened `trackNode`, `endTracking`, `unlinkDependencies`, `checkNeedsUpdate`, `evaluateComputed`, `runEffectNode`, `disposeNode`, `notifySubscribers`, and `resetCleanState` against `undefined` link/cursor pointers and post-`dispose()` reads/writes in minified production builds (`#187`).
+- **Safe Node Accessors**: Guarded `SignalNode` and `ComputedNode` `.value`, `.subscribe()`, and `.destroy()` accessors when `this.engine` is `null` after disposal.
+
+### Benchmark Highlights (`v3.0.7`)
+- **`mol-collider-benchmark`**: **Rank #1** (`8,578 ops/sec`, `1.00×`), **`0 B/iter` Net Alloc**, `0.026 B/iter` Retained.
+- **`reactive-memory-benchmark`**: **Best-in-class `95.4 B` Tick Alloc**, **`0` Minor GCs**, **`0 ms` GC Pause** under 50k GC-stress iterations.
+- **`reactive-diamond-benchmark`**: **`38.45 µs` Create p50**, **`464 B` Frame Alloc** (matching the manual baseline floor).
+
 ## [3.0.6] — 2026-11-29
 
 ### Added

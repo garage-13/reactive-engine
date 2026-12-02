@@ -1,6 +1,6 @@
 {
   "name": "@pravosleva/reactive-engine",
-  "version": "3.0.7-beta.2",
+  "version": "3.0.7-beta.3",
   "engines": {
     "node": ">=22.20.0"
   },
@@ -67,7 +67,8 @@
     "docs:dev": "vitepress dev docs",
     "docs:build": "vitepress build docs",
     "docs:preview": "vitepress preview docs",
-    "_docs:pwa-gen": "npx pwa-asset-generator docs/public/rocket-thruster-120x120.svg docs/public/pwa/ --manifest docs/public/manifest.json --base /reactive-engine/pwa/ --background \"#1a1a24\" --padding \"15%\""
+    "_docs:pwa-gen": "npx pwa-asset-generator docs/public/rocket-thruster-120x120.svg docs/public/pwa/ --manifest docs/public/manifest.json --base /reactive-engine/pwa/ --background \"#1a1a24\" --padding \"15%\"",
+    "_probe": "node --expose-gc --single-threaded --max-semi-space-size=64 probe.mjs"
   },
   "peerDependencies": {
     "@angular/core": ">=16.0.0",
