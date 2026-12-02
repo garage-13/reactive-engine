@@ -136,22 +136,22 @@ export class ReactiveNode {
 
   public get subscribers(): Set<ReactiveNode> {
     const set = new Set<ReactiveNode>()
-    let link = this.subscribersHead
-    while (link !== null) {
+    let link = this.subscribersHead ?? null
+    while (link != null) {
       if (link.target) set.add(link.target)
-      link = link.nextSubscriber
+      link = link.nextSubscriber ?? null
     }
     return set
   }
 
   public get dependencies(): Set<any> {
     const set = new Set<any>()
-    let link = this.dependenciesHead
-    while (link !== null) {
+    let link = this.dependenciesHead ?? null
+    while (link != null) {
       if (link.source) {
         set.add(link.source.wrapper || link.source)
       }
-      link = link.nextDependency
+      link = link.nextDependency ?? null
     }
     return set
   }
@@ -179,8 +179,8 @@ export class SignalNode<T> extends ReactiveNode implements Signal<T> {
   }
 
   public get value(): T {
-    const engine = this.engine!
-    if (engine.activeConsumer !== null) {
+    const engine = this.engine
+    if (engine != null && engine.activeConsumer != null) {
       engine.trackNode(this, engine.activeConsumer)
     }
     return this._value
@@ -202,7 +202,9 @@ export class SignalNode<T> extends ReactiveNode implements Signal<T> {
       if (Object.is(this._value, newValue) && !isObj) return
     }
 
-    const engine = this.engine!
+    const engine = this.engine
+    if (engine == null) return
+
     const oldVal = this._value
     this._prevValue = oldVal
 
@@ -221,7 +223,7 @@ export class SignalNode<T> extends ReactiveNode implements Signal<T> {
 
     engine.notifySubscribers(this, 2)
 
-    if (engine.activeConsumer === null) {
+    if (engine.activeConsumer == null) {
       // Флушим эффекты только на верхнем уровне, не прерывая текущее вычисление computed/effect (#186)
       engine.flushEffects()
     }
@@ -266,7 +268,11 @@ export class ComputedNode<T> extends ReactiveNode implements Computed<T> {
       throw new Error(`[Graph Error] Cyclic dependency detected in computed "${this.id}"`)
     }
 
-    const engine = this.engine!
+    const engine = this.engine
+    if (engine == null) {
+      return this._value
+    }
+
     if (this.state === 1) {
       if (engine.checkNeedsUpdate(this)) {
         this.state = 2
@@ -277,7 +283,7 @@ export class ComputedNode<T> extends ReactiveNode implements Computed<T> {
     if (this.state === 2) {
       engine.evaluateComputed(this)
     }
-    if (engine.activeConsumer !== null) {
+    if (engine.activeConsumer != null) {
       engine.trackNode(this, engine.activeConsumer)
     }
     return this._value
@@ -291,13 +297,14 @@ export class ComputedNode<T> extends ReactiveNode implements Computed<T> {
   }
 
   public subscribe(cb: (v: T) => void): CleanupFn {
-    return this.engine!.effect(() => {
+    if (this.engine == null) return () => {}
+    return this.engine.effect(() => {
       cb(this.value)
     })
   }
 
   public destroy(): void {
-    this.engine!.disposeNode(this)
+    this.engine?.disposeNode(this)
   }
 
   public _isDirty(): boolean {
@@ -451,13 +458,13 @@ export class ReactiveEngineCore {
   }
 
   public notifySubscribers(node: ReactiveNode, state: NodeState): void {
-    let link = node.subscribersHead
-    while (link !== null) {
+    let link = node.subscribersHead ?? null
+    while (link != null) {
       // Сохраняем ссылку на следующий узел ДО рекурсии, чтобы отвязка и clear()
       // текущего звена во время обхода не оборвали цикл
-      const next = link.nextSubscriber
+      const next = link.nextSubscriber ?? null
       const target = link.target
-      if (target === null || target === this.activeConsumer) {
+      if (target == null || target === this.activeConsumer) {
         link = next
         continue
       }
@@ -560,6 +567,7 @@ export class ReactiveEngineCore {
     }
     return res
   }
+
   public batch<T>(fn: () => T): T {
     this.batchDepth++
     try {
@@ -573,7 +581,7 @@ export class ReactiveEngineCore {
           const sig = batched[i]
           const initVer = sig._batchVersion
           sig._batchVersion = -1
-          const isObj = sig._value !== null && typeof sig._value === 'object'
+          const isObj = sig._value != null && typeof sig._value === 'object'
           if (!isObj && Object.is(sig._value, sig._batchValue)) {
             sig.version = initVer
             this.resetCleanState(sig)
@@ -585,17 +593,20 @@ export class ReactiveEngineCore {
       }
     }
   }
+
   private resetCleanState(node: ReactiveNode): void {
-    let link = node.subscribersHead
-    while (link !== null) {
-      const target = link.target!
-      if (target.state > 0 && !this.checkNeedsUpdate(target)) {
+    let link = node.subscribersHead ?? null
+    while (link != null) {
+      const next = link.nextSubscriber ?? null
+      const target = link.target
+      if (target != null && target.state > 0 && !this.checkNeedsUpdate(target)) {
         target.state = 0
         this.resetCleanState(target)
       }
-      link = link.nextSubscriber
+      link = next
     }
   }
+
   public untrack<T>(fn: () => T): T {
     const prevConsumer = this.activeConsumer
     this.activeConsumer = null
@@ -610,49 +621,55 @@ export class ReactiveEngineCore {
       this.scheduler.flush(this)
     }
   }
-  public trackNode(source: ReactiveNode, target: ReactiveNode): void {
-    // Защита от подписки уже уничтоженного узла (тест #141)
-    if (target.isDisposed) return
 
-    const cursor = target.depsCursor
+  public trackNode(source: ReactiveNode, target: ReactiveNode): void {
+    // Защита от подписки уже уничтоженного или пустого узла
+    if (!target || target.isDisposed) return
+
+    let cursor = target.depsCursor ?? null
 
     // 1. FAST PATH (O(1)): Зависимость совпала с текущей позицией курсора
-    if (cursor !== null && cursor.source === source) {
+    if (cursor != null && cursor.source === source) {
       cursor.version = source.version
-      target.depsCursor = cursor.nextDependency
+      target.depsCursor = cursor.nextDependency ?? null
       return
     }
 
     // 2. SLOW PATH: Проверяем, нет ли уже этого source среди уже пройденных (от head до cursor)
-    // или среди оставшихся после cursor (если зависимости поменялись местами)
-    let link = target.dependenciesHead
-    while (link !== cursor) {
-      if (link!.source === source) {
-        link!.version = source.version
+    let link = target.dependenciesHead ?? null
+    while (link != null && link !== cursor) {
+      if (link.source === source) {
+        link.version = source.version
         return
       }
-      link = link!.nextDependency
+      link = link.nextDependency ?? null
+    }
+
+    // Если дошли до конца списка (link == null), а cursor был не null — значит cursor отсоединён
+    if (link == null && cursor != null) {
+      cursor = null
+      target.depsCursor = null
     }
 
     // Проверяем, не встречается ли source дальше по списку (после cursor)
-    let ahead = cursor !== null ? cursor.nextDependency : null
-    while (ahead !== null) {
+    let ahead = cursor != null ? (cursor.nextDependency ?? null) : null
+    while (ahead != null) {
       if (ahead.source === source) {
         // Вырезаем ahead из его текущей позиции и перемещаем перед cursor
-        if (ahead.prevDependency !== null) {
-          ahead.prevDependency.nextDependency = ahead.nextDependency
+        if (ahead.prevDependency != null) {
+          ahead.prevDependency.nextDependency = ahead.nextDependency ?? null
         }
-        if (ahead.nextDependency !== null) {
-          ahead.nextDependency.prevDependency = ahead.prevDependency
+        if (ahead.nextDependency != null) {
+          ahead.nextDependency.prevDependency = ahead.prevDependency ?? null
         } else {
-          target.dependenciesTail = ahead.prevDependency
+          target.dependenciesTail = ahead.prevDependency ?? null
         }
 
         ahead.version = source.version
         this.insertLinkBeforeCursor(target, ahead, cursor!)
         return
       }
-      ahead = ahead.nextDependency
+      ahead = ahead.nextDependency ?? null
     }
 
     // 3. Совершенно новая зависимость — берём из пула
@@ -664,7 +681,7 @@ export class ReactiveEngineCore {
     }
 
     // Вставляем в хвост подписчиков source
-    if (source.subscribersTail !== null) {
+    if (source.subscribersTail != null) {
       source.subscribersTail.nextSubscriber = newLink
       newLink.prevSubscriber = source.subscribersTail
       source.subscribersTail = newLink
@@ -673,11 +690,11 @@ export class ReactiveEngineCore {
       source.subscribersTail = newLink
     }
 
-    // Вставляем в список зависимостей target строго перед cursor (или в хвост, если cursor === null)
-    if (cursor !== null) {
+    // Вставляем в список зависимостей target строго перед cursor (или в хвост, если cursor == null)
+    if (cursor != null) {
       this.insertLinkBeforeCursor(target, newLink, cursor)
     } else {
-      if (target.dependenciesTail !== null) {
+      if (target.dependenciesTail != null) {
         target.dependenciesTail.nextDependency = newLink
         newLink.prevDependency = target.dependenciesTail
         target.dependenciesTail = newLink
@@ -689,11 +706,11 @@ export class ReactiveEngineCore {
   }
 
   private insertLinkBeforeCursor(target: ReactiveNode, link: NodeLink, cursor: NodeLink): void {
-    const prev = cursor.prevDependency
+    const prev = cursor.prevDependency ?? null
     link.prevDependency = prev
     link.nextDependency = cursor
     cursor.prevDependency = link
-    if (prev !== null) {
+    if (prev != null) {
       prev.nextDependency = link
     } else {
       target.dependenciesHead = link
@@ -701,14 +718,14 @@ export class ReactiveEngineCore {
   }
 
   private endTracking(target: ReactiveNode): void {
-    let link = target.depsCursor
+    let link = target.depsCursor ?? null
     target.depsCursor = null
 
-    if (link === null) return
+    if (link == null) return
 
     // Отрезаем неиспользованный хвост начиная с link
-    const prev = link.prevDependency
-    if (prev !== null) {
+    const prev = link.prevDependency ?? null
+    if (prev != null) {
       prev.nextDependency = null
       target.dependenciesTail = prev
     } else {
@@ -716,76 +733,89 @@ export class ReactiveEngineCore {
       target.dependenciesTail = null
     }
 
-    while (link !== null) {
-      const next: NodeLink | null = link.nextDependency
-      const source = link.source!
-
-      if (link.prevSubscriber !== null) {
-        link.prevSubscriber.nextSubscriber = link.nextSubscriber
-      } else {
-        source.subscribersHead = link.nextSubscriber
-      }
-      if (link.nextSubscriber !== null) {
-        link.nextSubscriber.prevSubscriber = link.prevSubscriber
-      } else {
-        source.subscribersTail = link.prevSubscriber
+    while (link != null) {
+      const next: NodeLink | null = link.nextDependency ?? null
+      const source = link.source
+      if (source != null) {
+        if (link.prevSubscriber != null) {
+          link.prevSubscriber.nextSubscriber = link.nextSubscriber ?? null
+        } else {
+          source.subscribersHead = link.nextSubscriber ?? null
+        }
+        if (link.nextSubscriber != null) {
+          link.nextSubscriber.prevSubscriber = link.prevSubscriber ?? null
+        } else {
+          source.subscribersTail = link.prevSubscriber ?? null
+        }
       }
 
       LinkPool.release(link)
       link = next
     }
   }
+
   public unlinkDependencies(target: ReactiveNode, cascadeOrphans = false): void {
-    let link = target.dependenciesHead
+    let link = target.dependenciesHead ?? null
     target.dependenciesHead = null
     target.dependenciesTail = null
-    while (link !== null) {
-      const next = link.nextDependency
-      const source = link.source!
-      if (link.prevSubscriber !== null) {
-        link.prevSubscriber.nextSubscriber = link.nextSubscriber
-      } else {
-        source.subscribersHead = link.nextSubscriber
-      }
-      if (link.nextSubscriber !== null) {
-        link.nextSubscriber.prevSubscriber = link.prevSubscriber
-      } else {
-        source.subscribersTail = link.prevSubscriber
+    while (link != null) {
+      const next = link.nextDependency ?? null
+      const source = link.source
+      if (source != null) {
+        if (link.prevSubscriber != null) {
+          link.prevSubscriber.nextSubscriber = link.nextSubscriber ?? null
+        } else {
+          source.subscribersHead = link.nextSubscriber ?? null
+        }
+        if (link.nextSubscriber != null) {
+          link.nextSubscriber.prevSubscriber = link.prevSubscriber ?? null
+        } else {
+          source.subscribersTail = link.prevSubscriber ?? null
+        }
       }
       LinkPool.release(link)
 
-      // Не уничтожаем computed при отписке слушателей (иначе React StrictMode убивает computed при ремаунте),
-      // каскадно удаляем только если сам узел явным образом уничтожен через .destroy()
-      if (cascadeOrphans && target.isDisposed && target.type === 'computed' && source.type === 'computed' && source.subscribersHead === null) {
+      if (
+        cascadeOrphans &&
+        target.isDisposed &&
+        target.type === 'computed' &&
+        source != null &&
+        source.type === 'computed' &&
+        source.subscribersHead == null
+      ) {
         this.disposeNode(source)
       }
       link = next
     }
   }
+
   public checkNeedsUpdate(node: ReactiveNode): boolean {
-    let link = node.dependenciesHead
-    while (link !== null) {
-      const source = link.source!
-      if (source.state === 1) {
-        if (this.checkNeedsUpdate(source)) {
-          source.state = 2
-        } else {
-          source.state = 0
+    let link = node.dependenciesHead ?? null
+    while (link != null) {
+      const source = link.source
+      if (source != null) {
+        if (source.state === 1) {
+          if (this.checkNeedsUpdate(source)) {
+            source.state = 2
+          } else {
+            source.state = 0
+          }
+        }
+        if (source.state === 2) {
+          this.evaluateComputed(source)
+        }
+        if (link.version !== source.version) {
+          link.version = source.version
+          return true
         }
       }
-      if (source.state === 2) {
-        this.evaluateComputed(source)
-      }
-      if (link.version !== source.version) {
-        link.version = source.version
-        return true
-      }
-      link = link.nextDependency
+      link = link.nextDependency ?? null
     }
     return false
   }
+
   public evaluateComputed(node: ReactiveNode): void {
-    if (node.ownedEffects !== null && node.ownedEffects.size > 0) {
+    if (node.ownedEffects != null && node.ownedEffects.size > 0) {
       const children = Array.from(node.ownedEffects)
       node.ownedEffects.clear()
       for (const eff of children) {
@@ -793,7 +823,7 @@ export class ReactiveEngineCore {
       }
     }
 
-    node.depsCursor = node.dependenciesHead
+    node.depsCursor = node.dependenciesHead ?? null
     ;(node as ComputedNode<unknown>).isEvaluating = true
     node.state = 0 // Сбрасываем состояние ДО вызова fn()
 
@@ -805,12 +835,11 @@ export class ReactiveEngineCore {
     try {
       const newValue = node.fn!()
       const comp = node as ComputedNode<unknown>
-      const equals = (node as ComputedNode<unknown>).equals
-      const isSame = comp.hasValue && (
-        comp.equals !== undefined
+      const isSame =
+        comp.hasValue &&
+        (comp.equals !== undefined
           ? comp.equals(node._value, newValue)
-          : Object.is(node._value, newValue)
-      )
+          : Object.is(node._value, newValue))
 
       if (!isSame) {
         node._value = newValue
@@ -828,13 +857,14 @@ export class ReactiveEngineCore {
       this.endTracking(node)
       this.activeConsumer = prevConsumer
       this.currentOwner = prevOwner
-      if (this.activeConsumer === null && this.batchDepth === 0) {
+      if (this.activeConsumer == null && this.batchDepth === 0) {
         this.flushEffects()
       }
     }
   }
+
   private executeCleanups(node: ReactiveNode): void {
-    if (node._cleanups === null || node._cleanups.size === 0) return
+    if (node._cleanups == null || node._cleanups.size === 0) return
 
     const cleanupsList = Array.from(node._cleanups)
     node.cleanups.clear()
@@ -854,10 +884,11 @@ export class ReactiveEngineCore {
       throw firstError
     }
   }
+
   public runEffectNode(node: ReactiveNode): void {
     if (node.isDisposed) return
 
-    if (node.ownedEffects !== null && node.ownedEffects.size > 0) {
+    if (node.ownedEffects != null && node.ownedEffects.size > 0) {
       const children = Array.from(node.ownedEffects)
       node.ownedEffects.clear()
       for (const eff of children) {
@@ -873,7 +904,7 @@ export class ReactiveEngineCore {
       throw e
     }
 
-    node.depsCursor = node.dependenciesHead
+    node.depsCursor = node.dependenciesHead ?? null
     node.state = 0 // Сбрасываем состояние ДО вызова fn(), чтобы не затереть побочные инвалидации (#186)
 
     const prevConsumer = this.activeConsumer
@@ -881,7 +912,7 @@ export class ReactiveEngineCore {
     this.activeConsumer = node
     this.currentOwner = node
     try {
-      fn!()
+      fn?.()
     } finally {
       this.endTracking(node)
       this.activeConsumer = prevConsumer
@@ -891,6 +922,7 @@ export class ReactiveEngineCore {
       }
     }
   }
+
   public disposeNode(node: ReactiveNode): void {
     if (node.isDisposed) return
     node.isDisposed = true
@@ -898,7 +930,7 @@ export class ReactiveEngineCore {
     node.state = 0
     node.depsCursor = null
 
-    if (node.ownedEffects !== null && node.ownedEffects.size > 0) {
+    if (node.ownedEffects != null && node.ownedEffects.size > 0) {
       const children = Array.from(node.ownedEffects)
       node.ownedEffects.clear()
       for (const eff of children) {
@@ -912,22 +944,22 @@ export class ReactiveEngineCore {
 
     this.unlinkDependencies(node, true)
 
-    let link = node.subscribersHead
+    let link = node.subscribersHead ?? null
     node.subscribersHead = null
     node.subscribersTail = null
-    while (link !== null) {
-      const next = link.nextSubscriber
+    while (link != null) {
+      const next = link.nextSubscriber ?? null
       const target = link.target
-      if (target) {
-        if (link.prevDependency !== null) {
-          link.prevDependency.nextDependency = link.nextDependency
+      if (target != null) {
+        if (link.prevDependency != null) {
+          link.prevDependency.nextDependency = link.nextSubscriber ?? null
         } else {
-          target.dependenciesHead = link.nextDependency
+          target.dependenciesHead = link.nextSubscriber ?? null
         }
-        if (link.nextDependency !== null) {
-          link.nextDependency.prevDependency = link.prevDependency
+        if (link.nextDependency != null) {
+          link.nextDependency.prevDependency = link.prevDependency ?? null
         } else {
-          target.dependenciesTail = link.prevDependency
+          target.dependenciesTail = link.prevDependency ?? null
         }
       }
       LinkPool.release(link)
@@ -939,6 +971,7 @@ export class ReactiveEngineCore {
     node._batchValue = undefined
     node.engine = null
   }
+
   public reactive<T extends object>(target: T, name?: string): T {
     return createReactive<T>(this, target, name)
   }

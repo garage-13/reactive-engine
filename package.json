@@ -1,8 +1,8 @@
 {
   "name": "@pravosleva/reactive-engine",
-  "version": "3.0.6",
+  "version": "3.0.7-beta.2",
   "engines": {
-    "node": ">=22.20.0"
+    "node": ">=16.18.0"
   },
   "description": "Reactive Engine",
   "author": "Den Pol <selection4test@gmail.com> (https://t.me/pravosleva)",

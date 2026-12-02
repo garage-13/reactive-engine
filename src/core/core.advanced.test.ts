@@ -493,4 +493,52 @@ describe('⚛️ Reactive Engine — Продвинутая спецификац
     expect(countRuns).toBe(2) // Дочерний count пересчитался ровно 2 раза (1 при старте + 1 при смене ссылки)
   })
 
+  // =========================================================================
+  // ЗАЩИТА ОТ UNDEFINED-УКАЗАТЕЛЕЙ И УНИЧТОЖЕННЫХ УЗЛОВ В TRACKING / DISPOSE
+  // =========================================================================
+  test('#187 [undefined cursor & disposed nodes] граф не должен падать при undefined в depsCursor, перестановке зависимостей и чтении после dispose', () => {
+    const engine = new ReactiveEngineCore()
+
+    const s1 = engine.signal(1)
+    const s2 = engine.signal(2)
+    const s3 = engine.signal(3)
+    const order = engine.signal<'abc' | 'cba' | 'only-c'>('abc')
+
+    const comp = engine.computed(() => {
+      if (order.value === 'abc') {
+        return s1.value + s2.value + s3.value
+      }
+      if (order.value === 'cba') {
+        // Меняем порядок чтения зависимостей (проверяет ветку ahead и insertLinkBeforeCursor)
+        return s3.value + s2.value + s1.value
+      }
+      return s3.value
+    })
+
+    // 1. Эмулируем повреждённый/неинициализированный depsCursor === undefined (кейс минифицированных сборок)
+    ;(comp as any)._node.depsCursor = undefined
+    expect(comp.value).toBe(6)
+
+    // 2. Меняем порядок зависимостей на обратный + сбрасываем depsCursor в undefined перед пересчётом
+    order.value = 'cba'
+    ;(comp as any)._node.depsCursor = undefined
+    expect(comp.value).toBe(6)
+
+    // 3. Отрезаем хвост зависимостей при undefined в depsCursor (проверяет endTracking)
+    order.value = 'only-c'
+    ;(comp as any)._node.depsCursor = undefined
+    expect(comp.value).toBe(3)
+
+    // 4. Уничтожаем computed и сигналы, затем проверяем безопасное чтение/запись без исключений
+    comp.destroy()
+    expect(() => comp.value).not.toThrow()
+    expect(() => comp.subscribe(() => {})).not.toThrow()
+
+    s1.destroy()
+    expect(() => s1.value).not.toThrow()
+    expect(() => {
+      s1.value = 999
+    }).not.toThrow()
+  })
+
 })
