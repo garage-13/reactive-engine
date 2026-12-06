@@ -103,7 +103,10 @@ export class ReactiveNode {
   public dependenciesTail: NodeLink | null = null
   public depsCursor: NodeLink | null = null
   public _value: any
-  public _prevValue: any
+  public _wrapper: any = null
+  // Интрузивный двусвязный список корневых узлов движка (вместо Set<ReactiveNode>)
+  public prevEngineOwned: ReactiveNode | null = null
+  public nextEngineOwned: ReactiveNode | null = null
   public fn: (() => any) | null = null
   public isDisposed: boolean = false
 
@@ -111,7 +114,6 @@ export class ReactiveNode {
   public firstOwned: ReactiveNode | null = null
   public nextOwned: ReactiveNode | null = null
 
-  public wrapper: any = null
   public engine: ReactiveEngineCore | null = null
 
   // Single-slot для одиночного cleanup + fallback-массив/Set для нескольких (0 аллокаций в 99% случаев)
@@ -126,7 +128,6 @@ export class ReactiveNode {
     this.type = type
     this.id = id
     this._value = initialValue
-    this._prevValue = initialValue
   }
 
   public get _node(): ReactiveNode {
@@ -135,6 +136,39 @@ export class ReactiveNode {
 
   public get _engine(): ReactiveEngineCore | null {
     return this.engine
+  }
+
+  public get wrapper(): any {
+    if (this._wrapper == null && this.type === 'effect' && this.engine != null) {
+      const node = this
+      const engine = this.engine
+      this._wrapper = {
+        id: engine.nextEffectId(),
+        run: () => {
+          engine.runEffectNode(node)
+        },
+        markDirty: () => {
+          node.state = 2
+          engine.scheduleEffect(node)
+        },
+        get cleanups() {
+          return node.cleanups
+        },
+        label: node.id,
+        get isDirty(): boolean {
+          return node.state === 2
+        },
+        get isDisposed(): boolean {
+          return node.isDisposed
+        },
+        _node: node,
+      } satisfies IEffect
+    }
+    return this._wrapper
+  }
+
+  public set wrapper(v: any) {
+    this._wrapper = v
   }
 
   public get subscribers(): Set<ReactiveNode> {
@@ -243,7 +277,6 @@ export class SignalNode<T> extends ReactiveNode implements Signal<T> {
     if (engine == null) return
 
     const oldVal = this._value
-    this._prevValue = oldVal
 
     if (engine.batchDepth > 0 && this._batchVersion === -1) {
       this._batchValue = oldVal
@@ -582,47 +615,20 @@ export class ReactiveEngineCore {
     }
     return node
   }
+
   public effect(fn: EffectFn, effectName?: string): () => void {
     const name = effectName || 'effect'
     const node = new ReactiveNode('effect', name)
     node.engine = this
     node.state = 2
     node.depth = this.currentOwner ? this.currentOwner.depth + 1 : 0
-    this.ownedNodes.add(node)
-
-    const publicEffect: IEffect = {
-      id: ++this.effectIdCounter,
-      run: () => {
-        this.runEffectNode(node)
-      },
-      markDirty: () => {
-        node.state = 2
-        this.scheduler.schedule(node)
-      },
-      get cleanups() {
-        if (!node.cleanups) node._cleanups = new Set<CleanupFn>()
-        return node.cleanups
-      },
-      label: name,
-      get isDirty(): boolean { return node.state === 2 },
-      get isDisposed(): boolean { return node.isDisposed },
-      _node: node
-    }
-
-    node.wrapper = publicEffect
-    node.fn = () => {
-      if (this.logger.isEnabled) {
-        this.log({ type: 'effect', label: name })
-      }
-      const res = fn()
-      if (typeof res === 'function') {
-        node.addCleanup(res)
-      }
-    }
+    node.fn = fn
 
     if (this.currentOwner) {
       node.nextOwned = this.currentOwner.firstOwned
       this.currentOwner.firstOwned = node
+    } else {
+      this.trackEngineOwned(node)
     }
 
     this.runEffectNode(node)
@@ -637,14 +643,16 @@ export class ReactiveEngineCore {
     ;(disposeFn as any)._node = node
     return disposeFn
   }
+
   public resource<T, S = void>(
     fetcher: (source: S, signal: AbortSignal) => Promise<T>,
     source?: { value: S },
     optionsOrName?: string | ResourceOptions<T, S>
   ): Resource<T> {
     const res = createResource<T, S>(this, fetcher, source, optionsOrName)
-    if ((res as unknown as { _node?: ReactiveNode })._node) {
-      this.ownedNodes.add((res as unknown as { _node: ReactiveNode })._node)
+    const resNode = (res as unknown as { _node?: ReactiveNode })._node
+    if (resNode) {
+      this.trackEngineOwned(resNode)
     }
     return res
   }
@@ -1010,7 +1018,13 @@ export class ReactiveEngineCore {
     this.activeConsumer = node
     this.currentOwner = node
     try {
-      fn?.()
+      if (this.logger.isEnabled) {
+        this.log({ type: 'effect', label: node.id })
+      }
+      const res = fn?.()
+      if (typeof res === 'function') {
+        node.addCleanup(res)
+      }
     } finally {
       this.endTracking(node)
       this.activeConsumer = prevConsumer
@@ -1024,7 +1038,7 @@ export class ReactiveEngineCore {
   public disposeNode(node: ReactiveNode): void {
     if (node.isDisposed) return
     node.isDisposed = true
-    this.ownedNodes.delete(node)
+    this.untrackEngineOwned(node)
     node.state = 0
     node.depsCursor = null
 
@@ -1226,18 +1240,45 @@ str.startsWith('class{') ||
     )
   }
 
-  private ownedNodes = new Set<ReactiveNode>()
+  private engineOwnedHead: ReactiveNode | null = null
+
+  public nextEffectId(): number {
+    return ++this.effectIdCounter
+  }
+
+  public scheduleEffect(node: ReactiveNode): void {
+    this.scheduler.schedule(node)
+  }
+
+  private trackEngineOwned(node: ReactiveNode): void {
+    node.nextEngineOwned = this.engineOwnedHead
+    if (this.engineOwnedHead != null) {
+      this.engineOwnedHead.prevEngineOwned = node
+    }
+    this.engineOwnedHead = node
+  }
+
+  private untrackEngineOwned(node: ReactiveNode): void {
+    const prev = node.prevEngineOwned
+    const next = node.nextEngineOwned
+    if (prev != null) {
+      prev.nextEngineOwned = next
+    } else if (this.engineOwnedHead === node) {
+      this.engineOwnedHead = next
+    }
+    if (next != null) {
+      next.prevEngineOwned = prev
+    }
+    node.prevEngineOwned = null
+    node.nextEngineOwned = null
+  }
 
   public destroy(): void {
     this.scheduler.clearAll()
     this.batchedSignals.length = 0
 
-    if (this.ownedNodes.size > 0) {
-      const nodes = Array.from(this.ownedNodes)
-      this.ownedNodes.clear()
-      for (const node of nodes) {
-        this.disposeNode(node)
-      }
+    while (this.engineOwnedHead != null) {
+      this.disposeNode(this.engineOwnedHead)
     }
 
     if (this.diCache.size > 0) {

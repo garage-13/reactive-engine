@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://xn--keepachangelog-kw34b.com),
 and this project adheres to [Semantic Versioning](https://semver.org).
 
 ---
+
 # История изменений (Changelog)
 
 Все заметные изменения в этом проекте будут зафиксированы в данном файле.
@@ -13,6 +14,20 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 и проект строго придерживается семантического версионирования [Semantic Versioning](https://semver.org).
 
 ---
+
+## [3.1.1] — 2026-12-07
+
+### Производительность и потребление памяти (Issue #3)
+- **Ленивая инициализация обёртки IEffect (`ReactiveNode.wrapper`):** убрано создание литерала объекта и 4 замыканий при каждом вызове `engine.effect()`. Объект `IEffect` теперь создаётся по требованию через геттер только при обращении из отладочного API или логгера.
+- **Прямой вызов функции эффекта (`ReactiveEngineCore.effect` / `runEffectNode`):** пользовательский колбэк сохраняется напрямую в `node.fn` без промежуточной функции-обёртки; проверка логгера и регистрация `cleanup` перенесены внутрь `runEffectNode`.
+- **Интрузивный список корневых узлов движка (`prevEngineOwned` / `nextEngineOwned`):** коллекция `ownedNodes`: `Set<ReactiveNode>` заменена на интрузивный двусвязный список прямо на узлах `ReactiveNode`, что убрало накладные расходы хэш-таблицы `Set` и обеспечило удаление за O(1) в `disposeNode()`.
+- **Облегчённая структура `ReactiveNode`:** удалено неиспользуемое поле `_prevValue`.
+
+### Результаты замеров (Node.js v22.20.0, Linux x64)
+- **Статический вес узла (`Node (B)`):** снижен на 34.6% — с `647.8 B` до `423.9 B` на узел (reactive-memory-benchmark, 5-е место в общем зачёте памяти с `Memory Score = 4334.4 B`, `95.4 B` Tick Alloc, `0` сборок Minor GC, `0 ms` пауз GC).
+- **Вычислительный коллайдер (mol-collider-benchmark):** удержано 1-е место (`5,099 ops/sec`, `980.56 ms`, `31.8 B/iter` Net Alloc, `0.026 B/iter` Retained).
+- **Покадровый тест (reactive-diamond-benchmark):** сохранён минимальный уровень аллокаций на уровне чистого JS (`464 B` на кадр, `61.44 µs` Create p50, `42.84 µs` Frame p50).
+- **V8 Heap Probe (`probe.mjs`):** подтверждены нулевые аллокации в горячем пути (`0.010–0.166 B/op` на 1 000 000 итераций).
 
 ## [3.1.0] — 2026-12-02
 
