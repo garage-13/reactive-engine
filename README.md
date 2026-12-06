@@ -85,8 +85,8 @@ yarn add @pravosleva/reactive-engine
 import { AbstractService } from '@pravosleva/reactive-engine'
 import { ReactiveEngine } from '@pravosleva/reactive-engine/react'
 
-class Logic extends AbstractService {
-  public counter = this.engine.signal<number>(0, 'example-01:signal:counter');
+class CounterLogic extends AbstractService {
+  public counter = this.engine.signal<number>(0, 'react-example:counter')
 
   public inc = () => {
     this.counter.value += 1
@@ -95,17 +95,15 @@ class Logic extends AbstractService {
 
 const engine = new ReactiveEngine()
 
-export const Example001 = () => {
-  const logic = engine.inject(Logic)
+export const ReactCounterExample = () => {
+  const logic = engine.inject(CounterLogic)
   const counter = engine.use(logic.counter)
 
   return (
     <div>
-      <div>Signal example</div>
+      <div>React Signal Example</div>
       <code>{counter}</code>
-      <div>
-        <button onClick={logic.inc}>+ INC</button>
-      </div>
+      <button onClick={logic.inc}>+ INC</button>
     </div>
   )
 }
@@ -124,7 +122,7 @@ import { AbstractService } from '@pravosleva/reactive-engine'
 import { ReactiveEngine } from '@pravosleva/reactive-engine/vue'
 
 class CounterLogic extends AbstractService {
-  public counter = this.engine.signal<number>(0, 'vue-example:counter');
+  public counter = this.engine.signal<number>(0, 'vue-example:counter')
 
   public inc = () => {
     this.counter.value += 1
@@ -140,11 +138,7 @@ const counter = engine.use(logic.counter)
   <div>
     <div>Vue 3 Signal Example</div>
     <code>{{ counter }}</code>
-    <div>
-      <button @click="logic.inc">
-        + INC
-      </button>
-    </div>
+    <button @click="logic.inc">+ INC</button>
   </div>
 </template>
 ```
@@ -162,11 +156,11 @@ import { AbstractService } from '@pravosleva/reactive-engine'
 import { ReactiveEngine } from '@pravosleva/reactive-engine/angular'
 
 class CounterLogic extends AbstractService {
-  public counter = this.engine.signal<number>(0, 'angular-example:counter');
+  public counter = this.engine.signal<number>(0, 'angular-example:counter')
 
   public inc = () => {
-    this.counter.value += 1;
-  };
+    this.counter.value += 1
+  }
 }
 
 @Component({
@@ -176,19 +170,14 @@ class CounterLogic extends AbstractService {
     <div>
       <div>Angular 16+ Signal Example</div>
       <code>{{ counter() }}</code>
-      <div>
-        <button (click)="logic.inc()">
-          + INC
-        </button>
-      </div>
+      <button (click)="logic.inc()">+ INC</button>
     </div>
   `,
-  styleUrls: []
 })
 export class AngularCounterComponent {
-  private engine = new ReactiveEngine();
-  public logic = this.engine.inject(CounterLogic);
-  public counter = this.engine.use(this.logic.counter);
+  private engine = new ReactiveEngine()
+  public logic = this.engine.inject(CounterLogic)
+  public counter = this.engine.use(this.logic.counter)
 }
 ```
 
