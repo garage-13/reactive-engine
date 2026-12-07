@@ -4,8 +4,8 @@ prev:
   text: Quick Start with Vue 3.2+
   link: '/en/guides/quick-start/vue'
 next:
-  text: State Management Patterns
-  link: '/en/guides/state-management-patterns/'
+  text: Quick Start with Fine-Grained DOM & JSX
+  link: '/en/guides/quick-start/dom-jsx'
 ---
 
 # Quick Start with Vanilla JS & Direct DOM

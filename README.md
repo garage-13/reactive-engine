@@ -183,3 +183,91 @@ export class AngularCounterComponent {
 
 </details>
 </div>
+
+<div>
+<details>
+<summary>Experimental Fine-Grained DOM / JSX Renderer (No Virtual DOM — Click to expand)</summary>
+
+Zero-VDOM renderer (`~1.9 kB` gzipped) that binds signals directly to real DOM `Text` nodes, attributes, and individual CSS properties without component re-renders.
+
+**1. Basic Counter & Scoped DI (`CounterLogic`)**
+
+```tsx
+/** @jsxImportSource @pravosleva/reactive-engine/dom */
+import { AbstractService, ReactiveEngine } from '@pravosleva/reactive-engine'
+import { mount } from '@pravosleva/reactive-engine/dom'
+
+class CounterLogic extends AbstractService {
+  public counter = this.engine.signal<number>(0, 'dom-example:counter')
+
+  public inc = () => {
+    this.counter.value += 1
+  }
+}
+
+export const DomCounterExample = (_props: Record<string, unknown>, engine: ReactiveEngine) => {
+  const logic = engine.inject(CounterLogic)
+
+  return (
+    <div>
+      <div>Fine-Grained DOM JSX Example</div>
+      <code>{logic.counter}</code>
+      <button onClick={logic.inc}>+ INC</button>
+    </div>
+  )
+}
+
+// Mount directly to a DOM container (returns { engine, unmount })
+mount(document.getElementById('app')!, DomCounterExample, new ReactiveEngine())
+```
+
+**2. Keyed Lists (`<For>`), Conditional Rendering (`<Show>`) & Fine-Grained Styles**
+
+```tsx
+/** @jsxImportSource @pravosleva/reactive-engine/dom */
+import { ReactiveEngine, type Signal } from '@pravosleva/reactive-engine'
+import { For, Show, mount } from '@pravosleva/reactive-engine/dom'
+
+interface TodoItem {
+  id: number
+  title: string
+  done: Signal<boolean>
+}
+
+export const DomListExample = (_props: Record<string, unknown>, engine: ReactiveEngine) => {
+  const items = engine.signal<TodoItem[]>([
+    { id: 1, title: 'Zero-GC Scheduler', done: engine.signal(true) },
+    { id: 2, title: 'Fine-Grained DOM JSX', done: engine.signal(false) },
+  ])
+
+  const toggle = (item: TodoItem) => {
+    item.done.value = !item.done.value
+  }
+
+  return (
+    <Show when={() => items.value.length > 0} fallback={<p>No items</p>}>
+      <ul>
+        <For each={items} keyFn={(item) => item.id}>
+          {(item) => (
+            <li
+              onClick={() => toggle(item)}
+              style={{
+                cursor: 'pointer',
+                textDecoration: () => (item.done.value ? 'line-through' : 'none'),
+                opacity: () => (item.done.value ? 0.6 : 1),
+              }}
+            >
+              {item.title}
+            </li>
+          )}
+        </For>
+      </ul>
+    </Show>
+  )
+}
+
+mount(document.getElementById('list-app')!, DomListExample, new ReactiveEngine())
+```
+
+</details>
+</div>

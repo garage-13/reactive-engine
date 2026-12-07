@@ -4,6 +4,7 @@ import './index.scss'
 import { App as ReactApp } from './App.react'
 // Импортируем только функцию инициализации, никакого Vue-кода здесь больше нет!
 import { initVueApp } from './bootstrap-vue'
+import { initReactiveEngineApp } from './App.reactive-engine-jsx'
 
 async function enableMocking() {
   if (import.meta.env.DEV) {
@@ -28,4 +29,7 @@ enableMocking().then(() => {
 
   // 2. Рендерим Vue через изолированный бутстраппер
   initVueApp('vue-app')
+
+  // 3. Рендерим секцию нативного DOM JSX через изолированный бутстраппер
+  initReactiveEngineApp('reactive-engine-app')
 })

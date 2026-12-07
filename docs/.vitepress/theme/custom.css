@@ -108,6 +108,46 @@
   box-shadow: none !important; */
 }
 
+/* --- EXP */
+.VPButton.brand[href="/reactive-engine/guides/quick-start/dom-jsx.html"],
+.VPButton.brand[href="/reactive-engine/en/guides/quick-start/angular.html"] {
+  /* - FOR WIP LABEL ONLY */
+  position: relative !important;
+  padding-right: 48px !important; /* Освобождаем место справа под бэйдж WIP */
+  /* - */
+}
+.VPButton.brand[href="/reactive-engine/guides/quick-start/dom-jsx.html"]::after,
+.VPButton.brand[href="/reactive-engine/en/guides/quick-start/dom-jsx.html"]::after {
+  content: "EXP";
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+
+  /* Стилизация мини-плашки */
+  background-color: #000000;
+  color: #ffca28; /* Яркий желтый неоновый текст */
+  font-family: 'Courier New', Courier, monospace;
+  font-size: x-small;
+  font-weight: bold;
+  border-radius: 8px;
+  border: 1px solid #ffca28;
+  letter-spacing: 0.5px;
+
+  /* Идеальное флекс-центрирование */
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+
+  /* Исправление сдвига вверх: убираем line-height и делаем контролируемые паддинги */
+  line-height: normal;
+  padding: 3px 6px 2px 6px; /* Микро-коррекция: снизу паддинг чуть меньше, чтобы компенсировать оптическое смещение шрифта */
+
+  height: 16px; /* Жестко фиксируем высоту плашки для стабильности флекс-выравнивания */
+  box-sizing: border-box;
+}
+/* --- */
+
 .VPButton.alt[href="/reactive-engine/examples.html"],
 .VPButton.brand[href="/reactive-engine/vue.html"],
 .VPButton.brand[href="/reactive-engine/angular.html"],
@@ -115,7 +155,7 @@
 .VPButton.brand[href="/reactive-engine/en/vue.html"],
 .VPButton.brand[href="/reactive-engine/en/angular.html"],
 .VPButton.brand[href="/reactive-engine/en/guides/quick-start/vue.html"],
-.VPButton.brand[href="/reactive-engine/en/guides/quick-start/angular.html"] {
+.VPButton.brand[href="/reactive-engine/en/guides/quick-start/dom-jsx.html"] {
   /* - FOR WIP LABEL ONLY */
   position: relative !important;
   padding-right: 48px !important; /* Освобождаем место справа под бэйдж WIP */

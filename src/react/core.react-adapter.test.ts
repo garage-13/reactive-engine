@@ -324,7 +324,7 @@ describe('React Adapter Hooks — useReactiveSubscription (Imperative Flow)', ()
 
     const appEngine = new ReactiveEngine({
       logger: {
-        isEnabled: true,
+        isEnabled: false,
         traceTime: true,
         filter: /^example-*/
       }

@@ -35,6 +35,7 @@ export const ruQuickStartSidebar = {
     { text: 'React 18+', link: '/guides/quick-start/react' },
     { text: 'Vue 3.2+', link: '/guides/quick-start/vue' },
     { text: 'Vanilla JS и DOM', link: '/guides/quick-start/vanilla' },
+    { text: 'DOM JSX (Zero-VDOM)', link: '/guides/quick-start/dom-jsx' },
   ],
 }
 
@@ -49,6 +50,7 @@ export const enQuickStartSidebar = {
     { text: 'React 18+', link: '/en/guides/quick-start/react' },
     { text: 'Vue 3.2+', link: '/en/guides/quick-start/vue' },
     { text: 'Vanilla JS & DOM', link: '/en/guides/quick-start/vanilla' },
+    { text: 'DOM JSX (Zero-VDOM)', link: '/en/guides/quick-start/dom-jsx' },
   ],
 }
 
@@ -210,6 +212,7 @@ export default withPwa(defineConfig({
                 { text: 'Философия движка', link: '/guides/philosophy' },
                 // { text: 'Подробное описание', link: '/guides/introduction' },
                 { text: 'Примеры', link: '/guides/state-management-patterns' },
+                { text: 'DOM JSX (Zero-VDOM)', link: '/guides/quick-start/dom-jsx' }
               ]
             }
           ],
@@ -385,6 +388,7 @@ export default withPwa(defineConfig({
                 { text: 'Philosophy', link: '/en/guides/philosophy' },
                 { text: 'Introduction', link: '/en/guides/introduction' },
                 { text: 'Examples', link: '/en/guides/state-management-patterns' },
+                { text: 'DOM JSX (Zero-VDOM)', link: '/en/guides/quick-start/dom-jsx' }
               ]
             }
           ],

@@ -4,8 +4,8 @@ prev:
   text: Быстрый старт с Vue 3.2+
   link: '/guides/quick-start/vue'
 next:
-  text: Паттерны управления состоянием
-  link: '/guides/state-management-patterns/'
+  text: Быстрый старт с Fine-Grained DOM и JSX
+  link: '/guides/quick-start/dom-jsx'
 ---
 
 # Быстрый старт с Vanilla JS и DOM

@@ -19,6 +19,9 @@ hero:
     - theme: brand
       text: Angular 20+
       link: /en/guides/quick-start/angular
+    - theme: brand
+      text: DOM JSX (Zero-VDOM)
+      link: /en/guides/quick-start/dom-jsx
     - theme: alt
       text: Core Description
       link: /en/guides

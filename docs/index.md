@@ -22,6 +22,9 @@ hero:
     - theme: brand
       text: Angular 20+
       link: /angular
+    - theme: brand
+      text: DOM JSX (Zero-VDOM)
+      link: /guides/quick-start/dom-jsx
     - theme: alt
       text: Описание
       link: /guides

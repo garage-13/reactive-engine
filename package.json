@@ -1,6 +1,6 @@
 {
   "name": "@pravosleva/reactive-engine",
-  "version": "3.1.1-alpha.0",
+  "version": "3.1.1-alpha.1",
   "engines": {
     "node": ">=22.20.0"
   },
@@ -45,6 +45,18 @@
       "types": "./dist/angular/index.d.ts",
       "import": "./dist/angular/index.mjs"
     },
+    "./dom": {
+      "types": "./dist/dom/index.d.ts",
+      "import": "./dist/dom/index.mjs"
+    },
+    "./dom/jsx-runtime": {
+      "types": "./dist/dom/jsx-runtime.d.ts",
+      "import": "./dist/dom/jsx-runtime.mjs"
+    },
+    "./dom/jsx-dev-runtime": {
+      "types": "./dist/dom/jsx-dev-runtime.d.ts",
+      "import": "./dist/dom/jsx-dev-runtime.mjs"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -56,11 +68,12 @@
     "build:modules": "vite build",
     "build:umd": "vite build --config vite.config.umd.ts",
     "build": "yarn build:modules && yarn build:umd",
-    "test": "NODE_OPTIONS='--expose-gc' vitest run --exclude '**/report/reactive-framework-test-suite/**' --exclude '**/core.advanced.dynamic.test.ts'",
-    "test:ui": "NODE_OPTIONS='--expose-gc' vitest --ui --exclude '**/core.advanced.dynamic.test.ts'",
     "test:watch": "vitest",
     "test:dynamic": "NODE_OPTIONS='--expose-gc' vitest run src/core/core.advanced.dynamic.test.ts --reporter=verbose",
-    "test:types": "tsc --noEmit --strict --module nodenext --moduleResolution nodenext --skipLibCheck false dist/index.d.ts dist/react/index.d.ts dist/vue/index.d.ts dist/angular/index.d.ts",
+    "test:types": "tsc --noEmit --strict --module nodenext --moduleResolution nodenext --skipLibCheck false dist/index.d.ts dist/react/index.d.ts dist/vue/index.d.ts dist/angular/index.d.ts dist/dom/index.d.ts dist/dom/jsx-runtime.d.ts dist/dom/jsx-dev-runtime.d.ts",
+    "test": "NODE_OPTIONS='--expose-gc' vitest run --exclude '**/report/reactive-framework-test-suite/**' --exclude '**/core.advanced.dynamic.test.ts' --exclude '**/*.bench.test.tsx'",
+    "test:ui": "NODE_OPTIONS='--expose-gc' vitest --ui --exclude '**/core.advanced.dynamic.test.ts' --exclude '**/*.bench.test.tsx'",
+    "test:dom-bench": "NODE_OPTIONS='--expose-gc' vitest run src/dom/dom-vs-react.bench.test.tsx",
     "preversion": "npm run test",
     "prepublishOnly": "npm run test && npm run build && npm run test:types",
     "postversion": "git push && git push --tags",

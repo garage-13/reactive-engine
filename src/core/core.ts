@@ -700,11 +700,14 @@ export class ReactiveEngineCore {
 
   public untrack<T>(fn: () => T): T {
     const prevConsumer = this.activeConsumer
+    const prevOwner = this.currentOwner
     this.activeConsumer = null
+    this.currentOwner = null
     try {
       return fn()
     } finally {
       this.activeConsumer = prevConsumer
+      this.currentOwner = prevOwner
     }
   }
   public flushEffects(): void {
