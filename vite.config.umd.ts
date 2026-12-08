@@ -85,18 +85,16 @@ export default defineConfig({
   ],
   build: {
     emptyOutDir: false,
-    sourcemap: true,
     lib: {
-      entry: path.resolve(__dirname, 'src/core/index.ts'),
-      name: "ReactiveEngineLib",
+      entry: path.resolve(__dirname, 'src/index.umd.ts'),
+      name: 'ReactiveEngineLib',
       formats: ['umd'],
-      fileName: () => 'reactive-engine.umd.js'
+      fileName: () => 'reactive-engine.umd.js',
     },
     rollupOptions: {
-      external: ['react', 'react-dom', 'vue', '@angular/core'],
       output: {
-        exports: "named",
-      }
-    }
-  }
+        exports: 'named',
+      },
+    },
+  },
 }) satisfies UserConfig

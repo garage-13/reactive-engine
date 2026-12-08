@@ -45,10 +45,9 @@ function applySingleStyleProp(
   }
 
   if (isDynamic(rawStyleVal)) {
-    const dispose = scope.engine.effect(() => {
+    bindEffect(scope, () => {
       setStyle(readAccessor(rawStyleVal))
     })
-    registerCleanup(scope, dispose)
   } else {
     setStyle(rawStyleVal)
   }
@@ -61,7 +60,8 @@ export type ComponentFn<
 
 interface ScopeOwner {
   engine: ReactiveEngineCore
-  cleanups: CleanupFn[]
+  cleanups: Set<CleanupFn>
+  parent: ScopeOwner | null
 }
 
 const ownerStack: ScopeOwner[] = []
@@ -85,7 +85,16 @@ export function inject<T, E extends ReactiveEngineCore = ReactiveEngineCore>(
 }
 
 function createScope(engine: ReactiveEngineCore): ScopeOwner {
-  return { engine, cleanups: [] }
+  const parent = getCurrentOwner() ?? null
+  const scope: ScopeOwner = {
+    engine,
+    cleanups: new Set(),
+    parent,
+  }
+  if (parent) {
+    parent.cleanups.add(() => disposeScope(scope))
+  }
+  return scope
 }
 
 function runInScope<T>(scope: ScopeOwner, fn: () => T): T {
@@ -98,15 +107,27 @@ function runInScope<T>(scope: ScopeOwner, fn: () => T): T {
 }
 
 function disposeScope(scope: ScopeOwner): void {
-  const list = scope.cleanups
-  for (let i = list.length - 1; i >= 0; i--) {
-    list[i]()
+  if (scope.cleanups.size === 0) return
+  const fns = Array.from(scope.cleanups)
+  scope.cleanups.clear()
+  for (let i = fns.length - 1; i >= 0; i--) {
+    fns[i]()
   }
-  list.length = 0
+}
+
+function getRawCore(engine: ReactiveEngineCore): ReactiveEngineCore {
+  const maybeWrapper = engine as unknown as { core?: ReactiveEngineCore }
+  return maybeWrapper.core ?? engine
+}
+
+function bindEffect(scope: ScopeOwner, fn: () => void): CleanupFn {
+  const dispose = getRawCore(scope.engine).effect(fn)
+  scope.cleanups.add(dispose)
+  return dispose
 }
 
 function registerCleanup(scope: ScopeOwner, fn: CleanupFn): void {
-  scope.cleanups.push(fn)
+  scope.cleanups.add(fn)
 }
 
 function isSignalLike(val: unknown): val is ISignalLike<unknown> {
@@ -214,10 +235,9 @@ function applyProp(
   }
 
   if (isDynamic(rawVal)) {
-    const dispose = scope.engine.effect(() => {
+    bindEffect(scope, () => {
       update(readAccessor(rawVal))
     })
-    registerCleanup(scope, dispose)
   } else {
     update(rawVal)
   }
@@ -244,17 +264,18 @@ function appendChildNormalized(
     return
   }
 
+  if (typeof child === 'string' || typeof child === 'number') {
+    parent.appendChild(document.createTextNode(String(child)))
+    return
+  }
+
   if (isDynamic(child)) {
     const textNode = document.createTextNode('')
     parent.appendChild(textNode)
-    const dispose = scope.engine.effect(() => {
-      const resolved = readAccessor(child)
-      textNode.data =
-        resolved === null || resolved === undefined || typeof resolved === 'boolean'
-          ? ''
-          : String(resolved)
+    bindEffect(scope, () => {
+      const val = readAccessor(child)
+      textNode.data = val == null || typeof val === 'boolean' ? '' : String(val)
     })
-    registerCleanup(scope, dispose)
     return
   }
 
@@ -316,6 +337,7 @@ export function Show<T>(props: ShowProps<T>): DocumentFragment {
     throw new Error('[ReactiveDOM] Show() must be called inside a mounted tree')
   }
 
+  const rawCore = getRawCore(parentOwner.engine)
   const frag = document.createDocumentFragment()
   const anchor = document.createComment('show')
   frag.appendChild(anchor)
@@ -343,7 +365,7 @@ export function Show<T>(props: ShowProps<T>): DocumentFragment {
     anchor.parentNode?.insertBefore(temp, anchor.nextSibling)
   }
 
-  const dispose = parentOwner.engine.effect(() => {
+  const dispose = bindEffect(parentOwner, () => {
     const condValue = readAccessor(props.when)
     const isTruthy = Boolean(condValue)
 
@@ -355,7 +377,7 @@ export function Show<T>(props: ShowProps<T>): DocumentFragment {
     if (isTruthy) {
       const nextScope = createScope(parentOwner.engine)
       branchScope = nextScope
-      const content = parentOwner.engine.untrack(() =>
+      const content = rawCore.untrack(() =>
         runInScope(nextScope, () =>
           typeof props.children === 'function'
             ? (props.children as (item: T) => DomChild)(condValue as T)
@@ -366,7 +388,7 @@ export function Show<T>(props: ShowProps<T>): DocumentFragment {
     } else if (props.fallback !== undefined) {
       const nextScope = createScope(parentOwner.engine)
       branchScope = nextScope
-      const content = parentOwner.engine.untrack(() =>
+      const content = rawCore.untrack(() =>
         runInScope(nextScope, () =>
           typeof props.fallback === 'function'
             ? (props.fallback as () => DomChild)()
@@ -397,61 +419,166 @@ interface ForEntry<K> {
   nodes: Node[]
 }
 
+function resolveItemNodes(content: DomChild, scope: ScopeOwner): Node[] {
+  if (content === null || content === undefined || typeof content === 'boolean') {
+    return []
+  }
+  if (content instanceof Node) {
+    if (content.nodeType === 11 /* DOCUMENT_FRAGMENT_NODE */) {
+      return Array.from(content.childNodes)
+    }
+    return [content]
+  }
+  if (typeof content === 'string' || typeof content === 'number') {
+    return [document.createTextNode(String(content))]
+  }
+  if (isDynamic(content)) {
+    const textNode = document.createTextNode('')
+    bindEffect(scope, () => {
+      const v = readAccessor(content)
+      textNode.data = v == null || typeof v === 'boolean' ? '' : String(v)
+    })
+    return [textNode]
+  }
+  const temp = document.createDocumentFragment()
+  appendChildNormalized(temp, content, scope)
+  return Array.from(temp.childNodes)
+}
+
 export function For<T, K extends string | number>(props: ForProps<T, K>): DocumentFragment {
   const parentOwner = getCurrentOwner()
   if (!parentOwner) {
     throw new Error('[ReactiveDOM] For() must be called inside a mounted tree')
   }
 
+  const rawCore = getRawCore(parentOwner.engine)
   const frag = document.createDocumentFragment()
   const anchor = document.createComment('for')
   frag.appendChild(anchor)
 
   let entries = new Map<K, ForEntry<K>>()
 
-  const dispose = parentOwner.engine.effect(() => {
+  const dispose = bindEffect(parentOwner, () => {
     const list = readAccessor(props.each)
     const parent = anchor.parentNode
     if (!parent) return
 
-    const nextEntries = new Map<K, ForEntry<K>>()
-    const orderedEntries: ForEntry<K>[] = []
+    // Быстрый путь 1: полная очистка непустого списка
+    if (list.length === 0) {
+      if (entries.size > 0) {
+        for (const entry of entries.values()) {
+          disposeScope(entry.scope)
+        }
+        entries.clear()
+        if (parent.firstChild === anchor && !anchor.previousSibling) {
+          parent.textContent = ''
+          parent.appendChild(anchor)
+        } else {
+          let curr = anchor.nextSibling
+          while (curr) {
+            const next = curr.nextSibling
+            parent.removeChild(curr)
+            curr = next
+          }
+        }
+      }
+      return
+    }
 
+    const nextEntries = new Map<K, ForEntry<K>>()
+    const orderedEntries: ForEntry<K>[] = new Array(list.length)
+
+    // Быстрый путь 2: первичное заполнение пустого списка одним DocumentFragment
+    if (entries.size === 0) {
+      const batchFrag = document.createDocumentFragment()
+      for (let i = 0; i < list.length; i++) {
+        const item = list[i]
+        const key = props.keyFn(item, i)
+        const itemScope: ScopeOwner = {
+          engine: parentOwner.engine,
+          cleanups: new Set(),
+          parent: null,
+        }
+        const content = rawCore.untrack(() =>
+          runInScope(itemScope, () => props.children(item, i))
+        )
+        const nodes = resolveItemNodes(content, itemScope)
+        for (let j = 0; j < nodes.length; j++) {
+          batchFrag.appendChild(nodes[j])
+        }
+        const entry: ForEntry<K> = { key, scope: itemScope, nodes }
+        nextEntries.set(key, entry)
+        orderedEntries[i] = entry
+      }
+      parent.insertBefore(batchFrag, anchor.nextSibling)
+      entries = nextEntries
+      return
+    }
+
+    // Обычный diffing: собираем новые и переиспользуем существующие записи
     for (let i = 0; i < list.length; i++) {
       const item = list[i]
       const key = props.keyFn(item, i)
       let entry = entries.get(key)
 
       if (!entry) {
-        const itemScope = createScope(parentOwner.engine)
-        const content = parentOwner.engine.untrack(() =>
+        const itemScope: ScopeOwner = {
+          engine: parentOwner.engine,
+          cleanups: new Set(),
+          parent: null,
+        }
+        const content = rawCore.untrack(() =>
           runInScope(itemScope, () => props.children(item, i))
         )
-        const temp = document.createDocumentFragment()
-        appendChildNormalized(temp, content, itemScope)
         entry = {
           key,
           scope: itemScope,
-          nodes: Array.from(temp.childNodes),
+          nodes: resolveItemNodes(content, itemScope),
         }
       }
 
       nextEntries.set(key, entry)
-      orderedEntries.push(entry)
+      orderedEntries[i] = entry
     }
 
-    // Удаляем элементы, которых больше нет в списке, и освобождаем их скоупы
+    // Пакетное удаление отсутствующих элементов через Range для смежных диапазонов
+    let rangeFirst: Node | null = null
+    let rangeLast: Node | null = null
+    const flushRange = () => {
+      if (rangeFirst && rangeLast) {
+        const range = document.createRange()
+        range.setStartBefore(rangeFirst)
+        range.setEndAfter(rangeLast)
+        range.deleteContents()
+        rangeFirst = null
+        rangeLast = null
+      }
+    }
+
     for (const [oldKey, oldEntry] of entries) {
       if (!nextEntries.has(oldKey)) {
         disposeScope(oldEntry.scope)
         for (let i = 0; i < oldEntry.nodes.length; i++) {
           const n = oldEntry.nodes[i]
-          n.parentNode?.removeChild(n)
+          if (!n.parentNode) continue
+          if (!rangeFirst) {
+            rangeFirst = n
+            rangeLast = n
+          } else if ((rangeLast as Node | null)?.nextSibling === n) {
+            rangeLast = n
+          } else {
+            flushRange()
+            rangeFirst = n
+            rangeLast = n
+          }
         }
+      } else {
+        flushRange()
       }
     }
+    flushRange()
 
-    // Выстраиваем DOM-узлы в актуальном порядке без пересоздания существующих элементов
+    // Выстраиваем DOM-узлы в актуальном порядке
     let cursor: Node | null = anchor.nextSibling
     for (let i = 0; i < orderedEntries.length; i++) {
       const entry = orderedEntries[i]

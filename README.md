@@ -269,5 +269,22 @@ export const DomListExample = (_props: Record<string, unknown>, engine: Reactive
 mount(document.getElementById('list-app')!, DomListExample, new ReactiveEngine())
 ```
 
+**Benchmark Summary (Zero-VDOM JSX vs Native UI Frameworks)**
+
+1. **Synthetic 1,000-Row Table (`jsdom`, 500 point updates):**
+   * `@pravosleva/reactive-engine/dom`: **`1.58 ms`**
+   * `React 19` (with `React.memo` rows): **`2,871.17 ms`** (**1,815× faster**)
+   * `React 19` (unmemoized): **`12,344.48 ms`** (**7,813× faster**)
+
+2. **Real-World App (`ADS-B Live Radar`, 1,500 aircraft + Leaflet map, Playwright + CDP, native implementations without adapters):**
+
+| UI Stack | Bundle Gzip | Boot + 1,500 Rows | 30 UI Cycles | JS Heap (after GC) |
+| :--- | :---: | :---: | :---: | :---: |
+| **`@pravosleva/reactive-engine/dom`** | **`56.52 kB` (#1)** | **`1,016.4 ms` (#1)** | `14,212.4 ms` | **`7.54 MB` (#1)** |
+| `Preact + @preact/signals` | `57.37 kB` | `1,085.7 ms` | `14,485.6 ms` | `9.53 MB` |
+| `Vue 3.5+` (Native Composition API) | `73.83 kB` | `1,099.5 ms` | `13,830.6 ms` | `8.12 MB` |
+| `Angular 20+` (Native Zoneless Signals) | `88.24 kB` | `1,192.7 ms` | `14,508.6 ms` | `7.94 MB` |
+| `React 19` (`React.memo` + hooks) | `116.58 kB` | `1,309.8 ms` | `14,128.4 ms` | `12.32 MB` |
+
 </details>
 </div>
