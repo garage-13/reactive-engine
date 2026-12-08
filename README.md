@@ -42,15 +42,16 @@ When building large-scale frontend applications, developers constantly run into 
 * **The Problem:** Dynamically instantiating computed properties (e.g., dynamically filtering an active tab) accumulates abandoned reactive effects in memory that continue to listen to global state updates forever.
 * **The Solution:** Built-in memory cleanup and computation memoization inside the core engine. The library hooks automatically trigger `.destroy()` on component unmount, seamlessly purging dead reactive effects from RAM.
 
-## Performance & Semantics (v3.0.0)
+## Performance & Semantics (v3.x)
 
 In **v3.0.0**, the reactive core has been rebuilt around doubly-linked intrusive lists (`NodeLink`), object pooling (`LinkPool`), and **O(1)** cursor-based dependency tracking — eliminating `Set` and `Map` allocations on hot paths.
 
-### 1. Graph Semantics ([reactive-framework-test-suite](https://github.com/johnsoncodehk/reactive-framework-test-suite))
+### 1. Graph Semantics [reactive-framework-test-suite](https://github.com/johnsoncodehk/reactive-framework-test-suite)
 Passes **159 out of 161** cross-framework correctness tests covering propagation, batching, error isolation, and garbage collection (**98.8% pass rate**, **100% coverage** — on par with `@vue/reactivity` 3.5.45).
 
-### 2. Benchmark Comparison ([js-reactivity-benchmark](https://github.com/transitive-bullshit/js-reactivity-benchmark))
-*Geometric mean of each case's execution time divided by the fastest engine on that case (lower is better; `1.00×` means fastest across all cases in the suite):*
+### 2. Benchmark Comparison [js-reactivity-benchmark](https://github.com/transitive-bullshit/js-reactivity-benchmark)
+
+### 3. See also [Pulse of JS Reactivity](https://github.com/pravosleva/state-of-reactivity/blob/master/README.en.md)
 
 ---
 
@@ -186,7 +187,7 @@ export class AngularCounterComponent {
 
 <div>
 <details>
-<summary>Experimental Fine-Grained DOM / JSX Renderer (No Virtual DOM — Click to expand)</summary>
+<summary>⚡️ Experimental Fine-Grained DOM / JSX Renderer (No Virtual DOM — Click to expand)</summary>
 
 Zero-VDOM renderer (`~1.9 kB` gzipped) that binds signals directly to real DOM `Text` nodes, attributes, and individual CSS properties without component re-renders.
 
