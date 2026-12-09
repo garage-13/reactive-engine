@@ -58,7 +58,7 @@ export type ComponentFn<
   E extends ReactiveEngineCore = ReactiveEngineCore
 > = (props: P, engine: E) => DomChild
 
-interface ScopeOwner {
+export interface ScopeOwner {
   engine: ReactiveEngineCore
   cleanups: Set<CleanupFn>
   parent: ScopeOwner | null
@@ -66,7 +66,7 @@ interface ScopeOwner {
 
 const ownerStack: ScopeOwner[] = []
 
-function getCurrentOwner(): ScopeOwner | undefined {
+export function getCurrentOwner(): ScopeOwner | undefined {
   return ownerStack[ownerStack.length - 1]
 }
 
@@ -84,7 +84,7 @@ export function inject<T, E extends ReactiveEngineCore = ReactiveEngineCore>(
   return useEngine<E>().inject(token)
 }
 
-function createScope(engine: ReactiveEngineCore): ScopeOwner {
+export function createScope(engine: ReactiveEngineCore): ScopeOwner {
   const parent = getCurrentOwner() ?? null
   const scope: ScopeOwner = {
     engine,
@@ -97,7 +97,7 @@ function createScope(engine: ReactiveEngineCore): ScopeOwner {
   return scope
 }
 
-function runInScope<T>(scope: ScopeOwner, fn: () => T): T {
+export function runInScope<T>(scope: ScopeOwner, fn: () => T): T {
   ownerStack.push(scope)
   try {
     return fn()
@@ -106,7 +106,7 @@ function runInScope<T>(scope: ScopeOwner, fn: () => T): T {
   }
 }
 
-function disposeScope(scope: ScopeOwner): void {
+export function disposeScope(scope: ScopeOwner): void {
   if (scope.cleanups.size === 0) return
   const fns = Array.from(scope.cleanups)
   scope.cleanups.clear()
@@ -126,7 +126,7 @@ function bindEffect(scope: ScopeOwner, fn: () => void): CleanupFn {
   return dispose
 }
 
-function registerCleanup(scope: ScopeOwner, fn: CleanupFn): void {
+export function registerCleanup(scope: ScopeOwner, fn: CleanupFn): void {
   scope.cleanups.add(fn)
 }
 
@@ -243,7 +243,7 @@ function applyProp(
   }
 }
 
-function appendChildNormalized(
+export function appendChildNormalized(
   parent: Node,
   child: DomChild,
   scope: ScopeOwner
@@ -643,4 +643,18 @@ export function mount<E extends ReactiveEngineCore = ReactiveEngineCore>(
       root.innerHTML = ''
     },
   }
+}
+
+export function domEffect(fn: () => void | CleanupFn): CleanupFn {
+  const owner = getCurrentOwner()
+  if (!owner) {
+    throw new Error('[ReactiveDOM] domEffect() must be called inside a mounted component')
+  }
+  const dispose = bindEffect(owner, () => {
+    const cleanup = fn()
+    if (typeof cleanup === 'function') {
+      registerCleanup(owner, cleanup)
+    }
+  })
+  return dispose
 }

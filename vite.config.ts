@@ -114,6 +114,7 @@ export default defineConfig({
         'dom/index': path.resolve(__dirname, 'src/dom/index.ts'),
         'dom/jsx-runtime': path.resolve(__dirname, 'src/dom/jsx-runtime.ts'),
         'dom/jsx-dev-runtime': path.resolve(__dirname, 'src/dom/jsx-dev-runtime.ts'),
+        'router/index': path.resolve(__dirname, 'src/router/index.ts'),
       },
       name: 'ReactiveEngineLib',
     },

@@ -50,7 +50,7 @@ Deterministic management of complex multi-step workflows without impossible stat
 ### 14. [Offloading Heavy Computations to Web Workers](./web-workers)
 Encapsulating background `Worker` threads inside `AbstractService` with `requestId` correlation, `engine.resource()` integration, cancellation of stale calculations via `AbortSignal`, and clean thread shutdown via `terminate()`.
 
-### 15. [Персистентность состояния в `localStorage` и кросс-вкладочная синхронизация](./persistence-sync)
+### 15. [State Persistence in localStorage & Cross-Tab Synchronization](./persistence-sync)
 SSR-безопасная гидратация настроек при старте, автосохранение через `effect` и мгновенная синхронизация между вкладками браузера через событие `storage` с защитой от циклических перезаписей.
 
 ### 16. [Persistence in IndexedDB & Cross-Tab Sync via `BroadcastChannel`](./indexeddb-broadcast)
@@ -67,6 +67,12 @@ Deferring instantiation of auxiliary services via a `get service()` getter or dy
 
 ### 20. [Server-Side Rendering (SSR) & Cascading Multi-API Data Fetching](./ssr-data-fetching)
 Per-request `ReactiveEngine` isolation, synchronous pre-validation via `computed`, dependent `engine.resource()` chains, and awaiting graph stabilization with `engine.when()` / `settleResources()` before client hydration.
+
+### 21. [Declarative Zero-VDOM JSX Rendering without Virtual DOM (`/dom`)](./zero-vdom-jsx-rendering)
+Building reactive UIs powered by `@pravosleva/reactive-engine/dom` without Virtual DOM overhead or component re-renders: direct signal bindings to `Text` nodes, attributes, and CSS properties, service injection via `domInject`, lists with **O(1)** cleanup (`For`), and conditional rendering (`Show`).
+
+### 22. [Signal-Driven Client-Side Routing (`@pravosleva/reactive-engine/router`)](./reactive-routing)
+Orchestrating SPA navigation without full page reloads in `history` and `hash` modes: reactive `path`, `params`, and `query` signals, `beforeEnter` navigation guards with redirect support, `<Link>` components with active classes, and automatic page scope cleanup in `<RouterView>`.
 
 ## General Architectural Principles
 

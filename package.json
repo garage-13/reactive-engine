@@ -1,6 +1,6 @@
 {
   "name": "@pravosleva/reactive-engine",
-  "version": "3.1.1-alpha.4",
+  "version": "3.1.1-alpha.5",
   "engines": {
     "node": ">=22.20.0"
   },
@@ -56,6 +56,10 @@
     "./dom/jsx-dev-runtime": {
       "types": "./dist/dom/jsx-dev-runtime.d.ts",
       "import": "./dist/dom/jsx-dev-runtime.mjs"
+    },
+    "./router": {
+      "types": "./dist/router/index.d.ts",
+      "import": "./dist/router/index.mjs"
     },
     "./package.json": "./package.json"
   },

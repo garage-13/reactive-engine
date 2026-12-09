@@ -198,6 +198,14 @@ export default withPwa(defineConfig({
                 },
                 { text: '19. Ленивое подключение сервисов (Lazy DI)', link: '/guides/state-management-patterns/lazy-di' },
                 { text: '20. Серверный рендеринг (SSR) и каскадная загрузка данных по нескольким API', link: '/guides/state-management-patterns/ssr-data-fetching' },
+                {
+                  text: '21. Zero-VDOM рендеринг в JSX (/dom)',
+                  link: '/guides/state-management-patterns/zero-vdom-jsx-rendering',
+                },
+                {
+                  text: '22. Клиентский роутинг на сигналах (/router)',
+                  link: '/guides/state-management-patterns/reactive-routing',
+                },
               ],
             },
           ],
@@ -376,6 +384,14 @@ export default withPwa(defineConfig({
                 },
                 { text: '19. Lazy Dependency Injection', link: '/en/guides/state-management-patterns/lazy-di' },
                 { text: '20. Server-Side Rendering (SSR) & Cascading Multi-API Data Fetching', link: '/en/guides/state-management-patterns/ssr-data-fetching' },
+                {
+                  text: '21. Zero-VDOM JSX Rendering (/dom)',
+                  link: '/en/guides/state-management-patterns/zero-vdom-jsx-rendering',
+                },
+                {
+                  text: '22. Signal-Driven Routing (/router)',
+                  link: '/en/guides/state-management-patterns/reactive-routing',
+                },
               ],
             },
           ],
