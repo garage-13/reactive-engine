@@ -29,6 +29,9 @@ hero:
       text: Описание
       link: /guides
     - theme: alt
+      text: Философия
+      link: /philosophy
+    - theme: alt
       text: Методы
       link: /methods
     - theme: alt

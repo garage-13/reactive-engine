@@ -2,7 +2,7 @@
 layout: doc
 next:
   text: 'Быстрый старт'
-  link: '/guides/quick-start'
+  link: '/guides/philosophy'
 ---
 
 # Введение в Reactive Engine

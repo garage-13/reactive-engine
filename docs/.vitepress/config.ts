@@ -218,7 +218,7 @@ export default withPwa(defineConfig({
                 // { text: 'React', link: '/react' },
                 // { text: 'Хуки для React', link: '/react/hooks' },
                 { text: 'Философия движка', link: '/guides/philosophy' },
-                // { text: 'Подробное описание', link: '/guides/introduction' },
+                { text: 'Выбор базового класса сервиса', link: '/guides/cross-service-di' },
                 { text: 'Примеры', link: '/guides/state-management-patterns' },
                 { text: 'DOM JSX (Zero-VDOM)', link: '/guides/quick-start/dom-jsx' }
               ]
@@ -402,7 +402,7 @@ export default withPwa(defineConfig({
                 { text: 'Guides', link: '/en/guides' },
                 // { text: 'React (Quick start)', link: '/en/guides/quick-start/react' },
                 { text: 'Philosophy', link: '/en/guides/philosophy' },
-                { text: 'Introduction', link: '/en/guides/introduction' },
+                { text: 'Choosing a Base Service Class', link: '/en/guides/cross-service-di' },
                 { text: 'Examples', link: '/en/guides/state-management-patterns' },
                 { text: 'DOM JSX (Zero-VDOM)', link: '/en/guides/quick-start/dom-jsx' }
               ]

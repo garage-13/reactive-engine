@@ -352,38 +352,52 @@ export interface LinkProps {
   router?: ReactiveRouter
   exact?: boolean
   activeClass?: string
-  class?: string
+  class?: string | (() => string) | ISignalLike<string>
   replace?: boolean
   children?: DomChild
   [key: string]: unknown
 }
 
 export function Link(props: LinkProps): HTMLAnchorElement {
-  const router = props.router ?? useRouter()
-  const activeClass = props.activeClass ?? 'active'
-  const baseClass = props.class ?? ''
+  const {
+    to,
+    router: customRouter,
+    exact,
+    activeClass = 'active',
+    class: rawClass,
+    replace,
+    children,
+    ...restProps
+  } = props
 
-  const href = router.mode === 'hash' ? `#${normalizePath(props.to)}` : normalizePath(props.to)
+  const router = customRouter ?? useRouter()
+  const href = router.mode === 'hash' ? `#${normalizePath(to)}` : normalizePath(to)
 
   const handleClick = (e: MouseEvent): void => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
       return
     }
     e.preventDefault()
-    router.navigate(props.to, { replace: props.replace })
+    router.navigate(to, { replace })
   }
 
   return h(
     'a',
     {
-      ...props,
+      ...restProps,
       href,
       class: () => {
-        const active = router.isActive(props.to, props.exact)
-        return [baseClass, active ? activeClass : ''].filter(Boolean).join(' ')
+        const resolvedBase =
+          typeof rawClass === 'function'
+            ? (rawClass as () => string)()
+            : rawClass && typeof rawClass === 'object' && 'value' in rawClass
+              ? String((rawClass as ISignalLike<string>).value)
+              : String(rawClass ?? '')
+        const active = router.isActive(to, exact)
+        return [resolvedBase, active ? activeClass : ''].filter(Boolean).join(' ')
       },
       onClick: handleClick,
     },
-    props.children
+    children
   ) as HTMLAnchorElement
 }

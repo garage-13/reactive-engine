@@ -157,6 +157,10 @@ const App = () =>
 mount(document.getElementById('app'), App, engine)
 ```
 
+::: tip An Alternate Timeline of Early React
+If you look at buildless code written with `h()`, it bears a striking resemblance to early React from the `React.createElement` era — except from an alternate timeline where React started with fine-grained signals instead of a Virtual DOM. Here, a component runs only once as a DOM blueprint constructor, and from that point on every signal directly drives its own `Text` node, attribute, or CSS property — with no `memo`, dependency arrays, or component re-renders.
+:::
+
 ## Anti-Patterns & Best Practices
 
 * **Avoid reading `.value` directly in the component body outside a getter:** A component body runs only once. Writing `<span>{count.value}</span>` freezes the initial `0` forever. Always pass either the signal itself (`<span>{count}</span>`) or a getter function (`<span>{() => count.value * 2}</span>`).

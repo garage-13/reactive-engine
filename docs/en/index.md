@@ -26,6 +26,9 @@ hero:
       text: Core Description
       link: /en/guides
     - theme: alt
+      text: Philosophy
+      link: /en/philosophy
+    - theme: alt
       text: Methods
       link: /en/methods
     - theme: alt

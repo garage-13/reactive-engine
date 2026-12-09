@@ -1,8 +1,8 @@
 ---
 layout: doc
 next:
-  text: 'Quick start with React'
-  link: '/en/guides/quick-start/react'
+  text: 'Quick Start'
+  link: '/en/guides/philosophy'
 ---
 
 # Introduction to Reactive Engine
