@@ -11,8 +11,8 @@ hero:
     alt: Reactive Engine Logo
   actions:
     - theme: sponsor
-      text: Обзор v3.0.0
-      link: https://pravosleva.pro/p/reactive-engine-news-3.0.0
+      text: Обзор v3.1.1-alpha.7
+      link: https://pravosleva.pro/p/reactive-engine-news-3.1.1-alpha.7
     - theme: brand
       text: React 18+
       link: /react
