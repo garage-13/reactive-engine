@@ -27,7 +27,7 @@ hero:
       link: /en/guides
     - theme: alt
       text: Philosophy
-      link: /en/philosophy
+      link: /en/guides/philosophy
     - theme: alt
       text: Methods
       link: /en/methods

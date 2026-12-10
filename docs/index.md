@@ -30,7 +30,7 @@ hero:
       link: /guides
     - theme: alt
       text: Философия
-      link: /philosophy
+      link: /guides/philosophy
     - theme: alt
       text: Методы
       link: /methods
