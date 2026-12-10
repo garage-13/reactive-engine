@@ -35,7 +35,7 @@ export const ruQuickStartSidebar = {
     { text: 'React 18+', link: '/guides/quick-start/react' },
     { text: 'Vue 3.2+', link: '/guides/quick-start/vue' },
     { text: 'Vanilla JS и DOM', link: '/guides/quick-start/vanilla' },
-    { text: 'DOM JSX (Zero-VDOM)', link: '/guides/quick-start/dom-jsx' },
+    { text: '⚡️ DOM JSX (Zero-VDOM)', link: '/guides/quick-start/dom-jsx' },
   ],
 }
 
@@ -50,7 +50,7 @@ export const enQuickStartSidebar = {
     { text: 'React 18+', link: '/en/guides/quick-start/react' },
     { text: 'Vue 3.2+', link: '/en/guides/quick-start/vue' },
     { text: 'Vanilla JS & DOM', link: '/en/guides/quick-start/vanilla' },
-    { text: 'DOM JSX (Zero-VDOM)', link: '/en/guides/quick-start/dom-jsx' },
+    { text: '⚡️ DOM JSX (Zero-VDOM)', link: '/en/guides/quick-start/dom-jsx' },
   ],
 }
 
@@ -220,7 +220,7 @@ export default withPwa(defineConfig({
                 { text: 'Философия движка', link: '/guides/philosophy' },
                 { text: 'Выбор базового класса сервиса', link: '/guides/cross-service-di' },
                 { text: 'Примеры', link: '/guides/state-management-patterns' },
-                { text: 'DOM JSX (Zero-VDOM)', link: '/guides/quick-start/dom-jsx' }
+                { text: '⚡️ DOM JSX (Zero-VDOM)', link: '/guides/quick-start/dom-jsx' }
               ]
             }
           ],
@@ -385,11 +385,11 @@ export default withPwa(defineConfig({
                 { text: '19. Lazy Dependency Injection', link: '/en/guides/state-management-patterns/lazy-di' },
                 { text: '20. Server-Side Rendering (SSR) & Cascading Multi-API Data Fetching', link: '/en/guides/state-management-patterns/ssr-data-fetching' },
                 {
-                  text: '21. Zero-VDOM JSX Rendering (/dom)',
+                  text: '21. ⚡️ Zero-VDOM JSX Rendering (/dom)',
                   link: '/en/guides/state-management-patterns/zero-vdom-jsx-rendering',
                 },
                 {
-                  text: '22. Signal-Driven Routing (/router)',
+                  text: '22. ⚡️ Signal-Driven Routing (/router)',
                   link: '/en/guides/state-management-patterns/reactive-routing',
                 },
               ],
@@ -404,7 +404,7 @@ export default withPwa(defineConfig({
                 { text: 'Philosophy', link: '/en/guides/philosophy' },
                 { text: 'Choosing a Base Service Class', link: '/en/guides/cross-service-di' },
                 { text: 'Examples', link: '/en/guides/state-management-patterns' },
-                { text: 'DOM JSX (Zero-VDOM)', link: '/en/guides/quick-start/dom-jsx' }
+                { text: '⚡️ DOM JSX (Zero-VDOM)', link: '/en/guides/quick-start/dom-jsx' }
               ]
             }
           ],
