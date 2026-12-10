@@ -1,47 +1,62 @@
-import { ReactiveEngineCore } from '../core'
-import { h, type ComponentFn, type DomChild, type ElementProps } from './index'
+import { h, type ComponentFn, type DomChild } from './index'
 
-export interface JsxProps extends ElementProps {
-  children?: DomChild | DomChild[]
+export interface FragmentProps {
+  children?: DomChild
 }
 
-export function Fragment(props: { children?: DomChild | DomChild[] }): DomChild {
-  return props.children ?? null
-}
-
-export function jsx<P extends Record<string, unknown> = JsxProps, E extends ReactiveEngineCore = ReactiveEngineCore>(type: string | ComponentFn<P, E> | typeof Fragment, props: P | null): Node {
-  if (type === Fragment) {
-    return h(
-      (p: { children?: DomChild | DomChild[] }) => p.children ?? null,
-      (props ?? {}) as { children?: DomChild | DomChild[] }
-    )
-  }
-
-  if (!props || !('children' in props)) {
-    return h(type as string | ComponentFn<P>, props)
-  }
-
-  const { children, ...rest } = props
+export function Fragment(props: FragmentProps): Node {
+  const frag = document.createDocumentFragment()
+  const children = props?.children
   if (Array.isArray(children)) {
-    return h(type as string | ComponentFn<P>, rest as P, ...children)
+    for (let i = 0; i < children.length; i++) {
+      const c = children[i]
+      if (c instanceof Node) frag.appendChild(c)
+      else if (c != null && typeof c !== 'boolean') {
+        frag.appendChild(document.createTextNode(String(c)))
+      }
+    }
+  } else if (children instanceof Node) {
+    frag.appendChild(children)
+  } else if (children != null && typeof children !== 'boolean') {
+    frag.appendChild(document.createTextNode(String(children)))
   }
-  return h(type as string | ComponentFn<P>, rest as P, children as DomChild)
+  return frag
+}
+
+export function jsx(
+  type: string | ComponentFn,
+  props: Record<string, unknown> | null,
+  key?: string | number
+): Node {
+  const { children, ...rest } = props ?? {}
+  const finalProps = key !== undefined ? { ...rest, key } : rest
+  return Array.isArray(children)
+    ? h(type, finalProps, ...(children as DomChild[]))
+    : children !== undefined
+      ? h(type, finalProps, children as DomChild)
+      : h(type, finalProps)
 }
 
 export const jsxs = jsx
 
 export namespace JSX {
   export type Element = Node
-
   export interface ElementChildrenAttribute {
     children: {}
   }
-
-  export interface IntrinsicAttributes {
-    key?: string | number
-  }
-
   export interface IntrinsicElements {
-    [tagName: string]: ElementProps & { children?: DomChild | DomChild[] }
+    [elemName: string]: Record<string, unknown>
+  }
+}
+
+declare global {
+  namespace JSX {
+    interface Element extends Node {}
+    interface ElementChildrenAttribute {
+      children: {}
+    }
+    interface IntrinsicElements {
+      [elemName: string]: Record<string, unknown>
+    }
   }
 }

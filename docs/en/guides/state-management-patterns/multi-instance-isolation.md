@@ -1,6 +1,6 @@
 # Multi-Instance Isolation & Cross-Engine Bridges
 
-In **`@pravosleva/reactive-engine` v3.0.x**, each instance of `ReactiveEngine` provides an isolated reactive environment with its own dependency tracker and scheduler, preventing global state pollution.
+In **`@pravosleva/reactive-engine` v3.x**, each instance of `ReactiveEngine` provides an isolated reactive environment with its own dependency tracker and scheduler, preventing global state pollution.
 
 ## Core Capabilities
 

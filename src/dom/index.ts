@@ -66,8 +66,25 @@ export interface ScopeOwner {
 
 const ownerStack: ScopeOwner[] = []
 
-export function getCurrentOwner(): ScopeOwner | undefined {
-  return ownerStack[ownerStack.length - 1]
+const OWNER_SYM = Symbol.for('@pravosleva/reactive-engine/dom/currentOwner')
+const globalOwnerStore = globalThis as Record<symbol, ScopeOwner | null>
+
+export function getCurrentOwner(): ScopeOwner | null {
+  return globalOwnerStore[OWNER_SYM] ?? null
+}
+
+function setCurrentOwner(owner: ScopeOwner | null): void {
+  globalOwnerStore[OWNER_SYM] = owner
+}
+
+export function runInScope<T>(owner: ScopeOwner, fn: () => T): T {
+  const prev = getCurrentOwner()
+  setCurrentOwner(owner)
+  try {
+    return fn()
+  } finally {
+    setCurrentOwner(prev)
+  }
 }
 
 export function useEngine<E extends ReactiveEngineCore = ReactiveEngineCore>(): E {
@@ -97,14 +114,14 @@ export function createScope(engine: ReactiveEngineCore): ScopeOwner {
   return scope
 }
 
-export function runInScope<T>(scope: ScopeOwner, fn: () => T): T {
-  ownerStack.push(scope)
-  try {
-    return fn()
-  } finally {
-    ownerStack.pop()
-  }
-}
+// export function runInScope<T>(scope: ScopeOwner, fn: () => T): T {
+//   ownerStack.push(scope)
+//   try {
+//     return fn()
+//   } finally {
+//     ownerStack.pop()
+//   }
+// }
 
 export function disposeScope(scope: ScopeOwner): void {
   if (scope.cleanups.size === 0) return
@@ -657,4 +674,27 @@ export function domEffect(fn: () => void | CleanupFn): CleanupFn {
     }
   })
   return dispose
+}
+
+export const domInject = inject
+
+export function onCleanup(fn: CleanupFn): void {
+  const owner = getCurrentOwner()
+  if (!owner) {
+    throw new Error('[ReactiveDOM] onCleanup() must be called inside a mounted component')
+  }
+  registerCleanup(owner, fn)
+}
+
+export function onMount(fn: () => void | CleanupFn): void {
+  const owner = getCurrentOwner()
+  if (!owner) {
+    throw new Error('[ReactiveDOM] onMount() must be called inside a mounted component')
+  }
+  queueMicrotask(() => {
+    const cleanup = fn()
+    if (typeof cleanup === 'function') {
+      registerCleanup(owner, cleanup)
+    }
+  })
 }

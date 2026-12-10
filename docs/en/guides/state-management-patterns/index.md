@@ -1,6 +1,6 @@
 # State Management Patterns
 
-This section covers architectural techniques and practical scenarios for designing business logic with **`@pravosleva/reactive-engine` v3.0.x**.
+This section covers architectural techniques and practical scenarios for designing business logic with **`@pravosleva/reactive-engine` v3.x**.
 
 Powered by an intrusive graph (`NodeLink`), object pooling (`LinkPool`), and **O(1)** cursor-based tracking, the engine enables you to build scalable, modular applications with minimal Garbage Collector overhead and zero boilerplate.
 

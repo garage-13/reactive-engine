@@ -3,20 +3,19 @@ export {
   h,
   Show,
   For,
-  mount,
-  useEngine,
+  inject,
   inject as domInject,
-  type ReactiveAccessor,
+  useEngine,
+  onMount,
+  onCleanup,
+  mount,
   type DomChild,
-  type ElementProps,
-  type StyleValue,
-  type StyleObject,
   type ComponentFn,
-  type ShowProps,
-  type ForProps,
   type MountResult,
 } from './dom/index'
+
 export { Fragment } from './dom/jsx-runtime'
+
 export {
   createRouter,
   useRouter,
