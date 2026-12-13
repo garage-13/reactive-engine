@@ -8,11 +8,11 @@ A lightweight, ultra-performance, type-safe reactive engine built with TypeScrip
 
 </div>
 
----
-
 ## Documentation & Instructions
 - 🇬🇧 [In English](https://pravosleva.pro/reactive-engine/en)
 - 🇷🇺 [Вводная документация на Русском](https://pravosleva.pro/reactive-engine)
+
+_See also [State of Reactivity](https://github.com/pravosleva/state-of-reactivity/blob/master/README.en.md) — Cross-Library Benchmarks & Report._
 
 ## What Problems This Library Solves
 
@@ -50,10 +50,10 @@ In **v3.0.0**, the reactive core has been rebuilt around doubly-linked intrusive
 Passes **159 out of 161** cross-framework correctness tests covering propagation, batching, error isolation, and garbage collection (**98.8% pass rate**, **100% coverage** — on par with `@vue/reactivity` 3.5.45).
 
 ### 2. Benchmark Comparison [js-reactivity-benchmark](https://github.com/transitive-bullshit/js-reactivity-benchmark)
+Included in the maintained suite (contributed in [#18](https://github.com/transitive-bullshit/js-reactivity-benchmark/pull/18)) alongside 16 standalone JS signal engines (`alien-signals`, `Angular Signals`, `MobX`, `$mol_wire`, `Preact Signals`, `Solid`, `Svelte 5`, `Vue Reactivity`, and others). Each workload runs in an isolated Node.js process with correctness assertions across **Kairo**, **$mol**, **S.js**, **Dynamic graphs**, and **CellX** propagation shapes, ranking engines by the geometric mean of case-by-case ratios to the fastest engine (`1.00×` = fastest).
 
-### 3. See also [Pulse of JS Reactivity](https://github.com/pravosleva/state-of-reactivity/blob/master/README.en.md)
-
----
+### 3. Cross-Ecosystem Research & Interactive Report ([state-of-reactivity](https://github.com/pravosleva/state-of-reactivity/blob/master/README.en.md))
+Regularly updated comparative research across the JavaScript reactivity ecosystem (memory footprint, batch collider throughput, single-frame latency, and real-world UI framework benchmarks).
 
 ## Installation
 
@@ -73,8 +73,6 @@ yarn add @pravosleva/reactive-engine
   "vue": ">=3.2.0"
 }
 ```
-
----
 
 ## Multi-Framework Usage Examples
 
