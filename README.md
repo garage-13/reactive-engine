@@ -12,7 +12,7 @@ A lightweight, ultra-performance, type-safe reactive engine built with TypeScrip
 - 🇬🇧 [In English](https://pravosleva.pro/reactive-engine/en)
 - 🇷🇺 [Вводная документация на Русском](https://pravosleva.pro/reactive-engine)
 
-_See also [State of Reactivity](https://github.com/pravosleva/state-of-reactivity/blob/master/README.en.md) — Cross-Library Benchmarks & Report; [Live 3D Engine & Shooter Demo (PWA)](https://pravosleva.pro/reactive-3d-engine) — Experimental Three.js game engine powered by `@pravosleva/reactive-engine`._
+_See also: [State of Reactivity](https://github.com/pravosleva/state-of-reactivity/blob/master/README.en.md) — Cross-Library Benchmarks & Report; [Live 3D Engine & Shooter Demo (PWA)](https://pravosleva.pro/reactive-3d-engine) — Experimental Three.js game engine powered by `@pravosleva/reactive-engine`._
 
 ## What Problems This Library Solves
 

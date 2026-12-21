@@ -1,0 +1,17 @@
+[
+  {
+    "version": "3.1.2-alpha.1",
+    "nodeVersion": "v22.20.0",
+    "timestamp": "2026-12-21T18:15:17.441Z",
+    "bytecode": {
+      "trackNode": 87,
+      "trackNodeSlowPath": 424,
+      "verdict": "WITHIN"
+    },
+    "alloc": {
+      "floor": 0,
+      "lanes": {},
+      "passed": true
+    }
+  }
+]

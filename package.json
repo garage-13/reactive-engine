@@ -85,7 +85,10 @@
     "docs:build": "vitepress build docs",
     "docs:preview": "vitepress preview docs",
     "_docs:pwa-gen": "npx pwa-asset-generator docs/public/rocket-thruster-120x120.svg docs/public/pwa/ --manifest docs/public/manifest.json --base /reactive-engine/pwa/ --background \"#1a1a24\" --padding \"15%\"",
-    "_probe": "node --expose-gc --single-threaded --max-semi-space-size=64 probe.mjs"
+    "_probe": "node --expose-gc --single-threaded --max-semi-space-size=64 probe.mjs",
+    "_bench:v8:bytecode": "npx bytecode-budget --max trackNode=460,trackNodeSlowPath=460 --node-version $(node -v) benchmarks/v8-hotpath.driver.mjs",
+    "_bench:v8:alloc": "npx alloc-per-op --max 1 benchmarks/v8-alloc.bench.mjs",
+    "bench:v8": "yarn build && node benchmarks/run-v8-gate.mjs"
   },
   "peerDependencies": {
     "@angular/core": ">=16.0.0",

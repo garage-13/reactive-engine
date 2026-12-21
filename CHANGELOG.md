@@ -17,15 +17,17 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 
 ## [3.1.2-alpha.1] — 2026-12-21
 
-### Fixed
-- **Dependency List Integrity on Node Disposal (`Issue #4`):** Fixed `ReactiveEngineCore.disposeNode()` where `link.nextSubscriber` was used instead of `link.nextDependency` when detaching a disposed source (`signal` or `computed`) from its subscribers' dependency lists. Subscribers now retain all remaining live dependencies after one source is destroyed, and `NodeLink` instances are never returned to the shared `LinkPool` twice.
+### Bug Fixes
+- **Dependency List Integrity on `.destroy()` (Issue #4):** Fixed `ReactiveEngineCore.disposeNode()` where `link.nextSubscriber` was used instead of `link.nextDependency` when unlinking a disposed source (`signal` or `computed`) from its subscribers' dependency lists.
+  - Subscribers (`computed` and `effect`) now retain all remaining live dependencies after one of their sources is destroyed.
+  - Prevents duplicate `NodeLink` returns to the shared `LinkPool`, eliminating cross-engine link corruption and potential infinite loops on subsequent signal writes.
 - **Full Node Cleanup & Idempotent `.destroy()`:** Restored reference clearing (`fn`, `_value`, `_batchValue`, `engine`) at the end of `disposeNode()` so destroyed `Signal` and `Computed` nodes release closures and values for GC and ignore subsequent writes. Updated `SignalNode.destroy()` to use optional chaining (`this.engine?.disposeNode(this)`), making repeated `.destroy()` calls safe no-ops instead of throwing a `TypeError`.
 
 ### Performance
-- **V8 Inlining Budget (`trackNode`):** Extracted the slow-path dependency lookup, cursor reordering, and link allocation from `ReactiveEngineCore.trackNode()` into `trackNodeSlowPath()`. This reduces `trackNode()` bytecode from ~489 B down to ~87–88 B (well under V8's 460 B TurboFan and 100 B Maglev single-inlining thresholds), restoring hot-path inlining while maintaining `0 B` steady-state allocations.
+- **V8 Inlining Budget (`trackNode`):** Extracted slow-path dependency lookup, cursor reordering, and link allocation from `ReactiveEngineCore.trackNode()` into `trackNodeSlowPath()`. This reduces `trackNode()` bytecode from `489 B` down to `87–88 B` (well under V8's `460 B` TurboFan and `100 B` Maglev single-inlining thresholds), restoring hot-path inlining while maintaining `0 B` steady-state allocations.
 
-### Tests
-- Added regression tests covering all three scenarios reported in `Issue #4` as well as idempotent `.destroy()` and post-disposal reference cleanup.
+### Testing
+- Added regression tests covering all three scenarios reported in Issue #4 as well as idempotent `.destroy()` and post-disposal reference cleanup.
 
 ## [3.1.1] — 2026-12-09
 
