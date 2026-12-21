@@ -310,7 +310,7 @@ export class SignalNode<T> extends ReactiveNode implements Signal<T> {
   }
 
   public destroy(): void {
-    this.engine!.disposeNode(this)
+    this.engine?.disposeNode(this)
   }
 }
 
@@ -1083,7 +1083,10 @@ export class ReactiveEngineCore {
       LinkPool.release(link)
       link = next
     }
-
+    node.fn = null
+    node._value = undefined
+    node._batchValue = undefined
+    node.engine = null
   }
 
   public reactive<T extends object>(target: T, name?: string): T {

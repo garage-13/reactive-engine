@@ -90,4 +90,21 @@ describe('Issue #4: destroy() сигнала/computed не нарушает ос
     expect(logA).toEqual([1, 2])
     expect(logB).toEqual([1, 2])
   })
+
+  it('полностью очищает состояние сигнала/computed при destroy() и безопасно игнорирует повторный destroy()', () => {
+    const engine = new ReactiveEngine()
+    const s = engine.signal(1)
+    s.destroy()
+    expect(() => s.destroy()).not.toThrow()
+
+    let runs = 0
+    engine.effect(() => {
+      void s.value
+      runs++
+    })
+    s.value = 2
+
+    expect(s.value).toBeUndefined()
+    expect(runs).toBe(1)
+  })
 })
