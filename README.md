@@ -12,7 +12,7 @@ A lightweight, ultra-performance, type-safe reactive engine built with TypeScrip
 - 🇬🇧 [In English](https://pravosleva.pro/reactive-engine/en)
 - 🇷🇺 [Вводная документация на Русском](https://pravosleva.pro/reactive-engine)
 
-_See also [State of Reactivity](https://github.com/pravosleva/state-of-reactivity/blob/master/README.en.md) — Cross-Library Benchmarks & Report._
+_See also [State of Reactivity](https://github.com/pravosleva/state-of-reactivity/blob/master/README.en.md) — Cross-Library Benchmarks & Report; [Live 3D Engine & Shooter Demo (PWA)](https://pravosleva.pro/reactive-3d-engine) — Experimental Three.js game engine powered by `@pravosleva/reactive-engine`._
 
 ## What Problems This Library Solves
 
@@ -284,6 +284,9 @@ mount(document.getElementById('list-app')!, DomListExample, new ReactiveEngine()
 | `Vue 3.5+` (Native Composition API) | `73.83 kB` | `1,099.5 ms` | `13,830.6 ms` | `8.12 MB` |
 | `Angular 20+` (Native Zoneless Signals) | `88.24 kB` | `1,192.7 ms` | `14,508.6 ms` | `7.94 MB` |
 | `React 19` (`React.memo` + hooks) | `116.58 kB` | `1,309.8 ms` | `14,128.4 ms` | `12.32 MB` |
+
+3. **Interactive 3D Game Engine & Scenario Editor ([Live PWA Demo](https://pravosleva.pro/reactive-3d-engine):**
+   * Built with `@pravosleva/reactive-engine` (DI services, zero-allocation frame loop, reactive scenario rules), `@pravosleva/reactive-engine/dom` (HUD, overlays, mission editor), `@pravosleva/reactive-engine/router` (hash routing), and **Three.js** — installable as an offline-ready PWA on desktop and mobile.
 
 </details>
 </div>

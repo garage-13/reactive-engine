@@ -717,19 +717,27 @@ export class ReactiveEngineCore {
   }
 
   public trackNode(source: ReactiveNode, target: ReactiveNode): void {
-    // Защита от подписки уже уничтоженного или пустого узла
     if (!target || target.isDisposed) return
 
-    let cursor = target.depsCursor ?? null
-
-    // 1. FAST PATH (O(1)): Зависимость совпала с текущей позицией курсора
+    const cursor = target.depsCursor ?? null
+    // FAST PATH (O(1)): зависимость совпала с текущей позицией курсора
     if (cursor != null && cursor.source === source) {
       cursor.version = source.version
       target.depsCursor = cursor.nextDependency ?? null
       return
     }
 
-    // 2. SLOW PATH: Проверяем, нет ли уже этого source среди уже пройденных (от head до cursor)
+    this.trackNodeSlowPath(source, target, cursor)
+  }
+
+  private trackNodeSlowPath(
+    source: ReactiveNode,
+    target: ReactiveNode,
+    initialCursor: NodeLink | null
+  ): void {
+    let cursor = initialCursor
+
+    // 1. Проверяем, нет ли уже этого source среди уже пройденных (от head до cursor)
     let link = target.dependenciesHead ?? null
     while (link != null && link !== cursor) {
       if (link.source === source) {
@@ -745,11 +753,10 @@ export class ReactiveEngineCore {
       target.depsCursor = null
     }
 
-    // Проверяем, не встречается ли source дальше по списку (после cursor)
+    // 2. Проверяем, не встречается ли source дальше по списку (после cursor)
     let ahead = cursor != null ? (cursor.nextDependency ?? null) : null
     while (ahead != null) {
       if (ahead.source === source) {
-        // Вырезаем ahead из его текущей позиции и перемещаем перед cursor
         if (ahead.prevDependency != null) {
           ahead.prevDependency.nextDependency = ahead.nextDependency ?? null
         }
@@ -1063,9 +1070,9 @@ export class ReactiveEngineCore {
       const target = link.target
       if (target != null) {
         if (link.prevDependency != null) {
-          link.prevDependency.nextDependency = link.nextSubscriber ?? null
+          link.prevDependency.nextDependency = link.nextDependency ?? null
         } else {
-          target.dependenciesHead = link.nextSubscriber ?? null
+          target.dependenciesHead = link.nextDependency ?? null
         }
         if (link.nextDependency != null) {
           link.nextDependency.prevDependency = link.prevDependency ?? null
@@ -1077,10 +1084,6 @@ export class ReactiveEngineCore {
       link = next
     }
 
-    node.fn = null
-    node._value = undefined
-    node._batchValue = undefined
-    node.engine = null
   }
 
   public reactive<T extends object>(target: T, name?: string): T {

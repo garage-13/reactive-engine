@@ -15,6 +15,17 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 
 ---
 
+## [3.1.2-alpha.0] — 2026-12-21
+
+### Fixed
+- **Dependency List Integrity on Node Disposal (`Issue #4`):** Fixed a pointer-unlinking bug in `ReactiveEngineCore.disposeNode()` where `link.nextSubscriber` was used instead of `link.nextDependency` when detaching a disposed source (`signal` or `computed`) from its subscribers' dependency lists. Previously, destroying a signal with active subscribers could sever their remaining dependencies or return the same `NodeLink` to the shared `LinkPool` twice, potentially causing stale reads or an infinite loop in subsequent reactive updates across engine instances.
+
+### Performance
+- **V8 Inlining Budget (`trackNode`):** Extracted the slow-path dependency lookup and link insertion from `ReactiveEngineCore.trackNode()` into a dedicated `trackNodeSlowPath()` helper. This keeps the hot-path `trackNode()` bytecode well below V8's default 460-byte inlining threshold so V8 can inline dependency tracking on `.value` reads.
+
+### Tests
+- Added regression tests covering all three scenarios reported in `Issue #4` (preserving sibling dependencies after `.destroy()`, preventing cross-engine `LinkPool` corruption, and ensuring termination when effects are disposed after source `.destroy()`).
+
 ## [3.1.1] — 2026-12-09
 
 ### Производительность и потребление памяти (Issue #3)
