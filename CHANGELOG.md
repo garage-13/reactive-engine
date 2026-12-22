@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 
 ---
 
-## [3.1.2-alpha.1] — 2026-12-21
+## [3.1.2] — 2026-12-22
 
 ### Bug Fixes
 - **Dependency List Integrity on `.destroy()` (Issue #4):** Fixed `ReactiveEngineCore.disposeNode()` where `link.nextSubscriber` was used instead of `link.nextDependency` when unlinking a disposed source (`signal` or `computed`) from its subscribers' dependency lists.
